@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /l/
+Disallow: /letters
+Disallow: /settings

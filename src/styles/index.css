@@ -1,0 +1,75 @@
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: var(--color-ivory);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-ivory);
+    color: var(--color-ink);
+    overflow-x: hidden;
+    background-image: radial-gradient(rgba(139, 109, 82, 0.045) 0.5px, transparent 0.5px);
+    background-size: 16px 16px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-terracotta);
+    outline-offset: 2px;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+}
+
+.font-mono-meta {
+  font-family: var(--font-mono);
+}
+
+.paper-surface {
+  background-color: var(--color-parchment);
+  border: 1px solid var(--color-linen);
+  box-shadow: var(--shadow-paper);
+}
+
+.paper-card {
+  background-color: #fffdf9;
+  border: 1px solid var(--color-linen);
+  box-shadow: var(--shadow-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

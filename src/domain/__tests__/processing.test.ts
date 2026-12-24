@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clampPoint,
+  createDefaultProcessingConfig,
+  createHistory,
+  createOriginalProcessingConfig,
+  isFullFrameQuad,
+  pushHistory,
+  redoHistory,
+  rotateQuad90,
+  undoHistory,
+  type CropQuad,
+} from '../processing';
+
+describe('processing config & quad helpers', () => {
+  it('creates valid default and untouched original configs', () => {
+    const def = createDefaultProcessingConfig();
+    const orig = createOriginalProcessingConfig();
+    expect(def.preset).toBe('warm_ivory');
+    expect(isFullFrameQuad(def.cropQuad)).toBe(true);
+    expect(orig.preset).toBe('original_clean');
+    expect(orig.agingIntensity).toBe(0);
+    expect(orig.readabilityBoost).toBe(0);
+  });
+
+  it('clamps points into normalized [0, 1] space', () => {
+    expect(clampPoint({ x: -0.2, y: 1.4 })).toEqual({ x: 0, y: 1 });
+    expect(clampPoint({ x: 0.4, y: 0.6 })).toEqual({ x: 0.4, y: 0.6 });
+  });
+
+  it('rotates quad 90° clockwise and returns cleanly after counter-clockwise', () => {
+    const quad: CropQuad = [
+      { x: 0.1, y: 0.2 },
+      { x: 0.8, y: 0.15 },
+      { x: 0.9, y: 0.85 },
+      { x: 0.15, y: 0.9 },
+    ];
+    const cw = rotateQuad90(quad, 'cw');
+    const back = rotateQuad90(cw, 'ccw');
+    for (let i = 0; i < 4; i++) {
+      expect(back[i]!.x).toBeCloseTo(quad[i]!.x, 6);
+      expect(back[i]!.y).toBeCloseTo(quad[i]!.y, 6);
+    }
+  });
+});
+
+describe('history undo/redo stack', () => {
+  it('supports push, undo, redo, and branching', () => {
+    let h = createHistory(1);
+    h = pushHistory(h, 2);
+    h = pushHistory(h, 3);
+    expect(h.present).toBe(3);
+
+    h = undoHistory(h);
+    expect(h.present).toBe(2);
+    h = undoHistory(h);
+    expect(h.present).toBe(1);
+    expect(undoHistory(h).present).toBe(1);
+
+    h = redoHistory(h);
+    expect(h.present).toBe(2);
+
+    // Branching clears future
+    h = pushHistory(h, 99);
+    expect(h.future).toEqual([]);
+    expect(h.present).toBe(99);
+  });
+});

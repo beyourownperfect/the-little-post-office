@@ -4,8 +4,8 @@
 
 **The Little Post Office** is a personal, mobile-first Progressive Web App (PWA) for turning photographs of real handwritten letters into warm, vintage digital correspondence — packaged in a digital envelope and delivered through a private link with an optional cozy pixel-art village experience.
 
-> **Status:** Phase 0 (Architecture & Product Preparation Complete — Pending Review)  
-> No application code has been written yet. See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for the phased build roadmap.
+> **Status:** Phase 1 Complete (Functional Core Sender Studio + Local-First Mode + Supabase Migrations Ready)  
+> Next: Phase 2 (Envelopes, stamps, wax seals, private shareable links & Edge Functions). See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for the phased build roadmap.
 
 ## Core Philosophy
 
@@ -48,6 +48,20 @@
 - Git: `2.54.0.windows.1` (repository not yet initialized)
 - Note: `pnpm`, `supabase`, and `vercel` CLIs are not globally installed (use `npm` and `npx` where needed).
 
-## Getting Started (After Phase 1 Scaffold)
+## Getting Started (Phase 1)
 
-Setup, environment variables, and run scripts will be documented here once Phase 1 scaffolding begins.
+```powershell
+npm install
+npm run dev
+```
+
+By default (without `.env.local`), the app runs in **local workspace mode** using browser IndexedDB so you can test letter creation, multi-page uploads, non-destructive cropping, and vintage paper treatments immediately with zero cloud setup.
+
+To connect Supabase later, copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, and apply `supabase/migrations/20261224000001_initial_schema.sql`.
+
+### Verification Commands
+
+- `npm run typecheck` — strict TypeScript check
+- `npm run lint` — ESLint
+- `npm run test` — Vitest unit & component tests
+- `npm run build` — production build + PWA manifest & service worker

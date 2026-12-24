@@ -1,0 +1,29 @@
+:root {
+  /* Core stationery palette */
+  --color-ivory: #faf6ee;
+  --color-parchment: #f1e8d6;
+  --color-linen: #e5d8c1;
+  --color-desk: #e8dfcf;
+  --color-ink: #2b231d;
+  --color-ink-muted: #66584a;
+  --color-sepia: #8b6d52;
+  --color-terracotta: #a9503b;
+  --color-terracotta-dark: #873c2b;
+  --color-sage: #5f735b;
+  --color-gold: #c0964d;
+  --color-danger: #993a35;
+
+  /* Typography */
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Shadows */
+  --shadow-paper: 0 8px 24px rgba(43, 35, 29, 0.08), 0 1px 2px rgba(43, 35, 29, 0.05);
+  --shadow-soft: 0 4px 14px rgba(43, 35, 29, 0.06);
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+}
