@@ -73,7 +73,7 @@ export async function requestPasswordlessSignIn(email: string): Promise<AuthResu
     email: trimmed,
     options: {
       shouldCreateUser: false, // Invite-only: never auto-create unknown accounts
-      emailRedirectTo: `${window.location.origin}/letters`,
+      emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}letters`,
     },
   });
 

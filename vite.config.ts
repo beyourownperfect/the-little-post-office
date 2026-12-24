@@ -2,7 +2,8 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const basePath = process.env.VITE_BASE_PATH ?? '/';
+const nodeProcess = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+const basePath = nodeProcess?.env?.VITE_BASE_PATH ?? '/';
 
 export default defineConfig({
   base: basePath,
