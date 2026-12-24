@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Audit, Bundle Optimization & Phase 2/3 Docs (2026-12-24)
+#### Added
+- `AUDIT_REPORT.md` documenting security, privacy, dependency, bundle, and UX audit of Phases 0–2.
+- `PHASE_2_DEPLOYMENT.md` runbook for connecting Supabase Cloud, invite-only auth, `DELIVERY_LINK_ENCRYPTION_KEY`, deploying Edge Functions, and production hardening.
+- `PHASE_3_PLAN.md` blueprint for the vibrant saturated interactive pixel-art village (Phaser 3 isolated chunk), optional playful interactions, wax-seal opening animation, and zoomable Letter Reader.
+
+#### Changed
+- Split Vite production bundle into `react-vendor` (`18.19 kB` gz), `supabase-vendor` (`60.88 kB` gz), and app chunk (`117.77 kB` gz), removing the >500 kB chunk warning.
+- Upgraded recipient page download in `RecipientLetterPage.tsx` to Blob-fetch download (fixes cross-origin Supabase signed URL downloads) with safe new-tab fallback.
+- Cleaned up redundant ternary inside `EnvelopePackagingPage.tsx`.
+
 ### Phase 2 — Envelope Packaging & Private Delivery (2026-12-24)
 #### Added
 - Added vintage correspondence domain catalogs (`src/domain/envelope.ts`): 6 envelope themes (`Par Avion Airmail`, `Cotton Vellum`, `Aged Kraft Parcel`, `Heritage Emerald`, `Midnight Indigo`, `Registered Mail`), 6 illustrated postage stamps, and 6 glossy wax seal styles with Zod validation.

@@ -27,6 +27,9 @@
 | [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) | Phased delivery plan, exit criteria, and open product decisions |
 | [TESTING_STRATEGY.md](./TESTING_STRATEGY.md) | Unit, component, SQL/RLS, E2E, responsive, and accessibility testing |
 | [SECURITY.md](./SECURITY.md) | Threat model, token design, EXIF stripping, privacy & upload protections |
+| [AUDIT_REPORT.md](./AUDIT_REPORT.md) | Full engineering & security audit report for Phases 0–2 |
+| [PHASE_2_DEPLOYMENT.md](./PHASE_2_DEPLOYMENT.md) | Cloud deployment & hardening runbook for Supabase + Edge Functions |
+| [PHASE_3_PLAN.md](./PHASE_3_PLAN.md) | Blueprint for the vibrant interactive pixel-art village & Letter Reader |
 | [CHANGELOG.md](./CHANGELOG.md) | Versioned project history |
 | [AGENTS.md](./AGENTS.md) | Engineering standards and rules for coding agents |
 

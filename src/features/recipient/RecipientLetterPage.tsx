@@ -62,6 +62,25 @@ export function RecipientLetterPage() {
     }
   }
 
+  async function handleDownloadPage(url: string, pageOrder: number) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Download failed');
+      const blob = await response.blob();
+      const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/png' ? 'png' : 'webp';
+      const objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = `letter-page-${pageOrder + 1}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto max-w-md py-20 text-center text-sm text-[#d6cbb3]">
@@ -168,14 +187,14 @@ export function RecipientLetterPage() {
                 Page {page.order + 1} of {payload.letter.pageCount}
               </span>
               {payload.letter.allowDownload && (
-                <a
-                  href={page.url}
-                  download={`letter-page-${page.order + 1}.webp`}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 text-[#1b4b84] hover:underline"
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadPage(page.url, page.order)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 text-[#1b4b84] hover:underline cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Download</span>
-                </a>
+                </button>
               )}
             </figcaption>
           </figure>

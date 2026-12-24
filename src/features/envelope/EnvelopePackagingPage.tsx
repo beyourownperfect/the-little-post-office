@@ -70,7 +70,7 @@ export function EnvelopePackagingPage() {
     };
   }, [id, user?.displayName]);
 
-  async function handleSave(skipToSend = false) {
+  async function handleSave() {
     if (!id) return;
     if (pageCount < 1) {
       setError('Add at least one handwritten page before sealing the envelope.');
@@ -85,7 +85,7 @@ export function EnvelopePackagingPage() {
         messageNote: messageNote.trim() || null,
         allowDownload,
       });
-      navigate(skipToSend ? `/letters/${id}/send` : `/letters/${id}/send`);
+      navigate(`/letters/${id}/send`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save envelope.');
     } finally {
@@ -116,7 +116,7 @@ export function EnvelopePackagingPage() {
           variant="secondary"
           size="sm"
           disabled={saving || pageCount < 1}
-          onClick={() => void handleSave(true)}
+          onClick={() => void handleSave()}
         >
           <Sparkles className="h-4 w-4 text-[#8e1b22]" aria-hidden="true" />
           <span>Skip &amp; send as is</span>
@@ -334,7 +334,7 @@ export function EnvelopePackagingPage() {
             size="lg"
             className="w-full"
             disabled={saving || pageCount < 1}
-            onClick={() => void handleSave(false)}
+            onClick={() => void handleSave()}
           >
             <span>{saving ? 'Sealing envelope…' : 'Seal & prepare share link'}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
