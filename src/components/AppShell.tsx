@@ -9,26 +9,28 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh flex flex-col">
+      <div className="airmail-stripe w-full shrink-0" aria-hidden="true" />
+
       {isLocalMode && (
-        <div className="bg-[var(--color-parchment)] border-b border-[var(--color-linen)] px-4 py-1.5 text-center text-xs text-[var(--color-ink-muted)]">
-          Local workspace mode — letters are saved privately in this browser until Supabase is connected.
+        <div className="bg-[#0c251d] border-b brass-rule px-4 py-1.5 text-center text-xs text-[#e7dcc5]">
+          Local workspace mode — letters stay privately in this browser until Supabase is connected.
         </div>
       )}
 
-      <header className="sticky top-0 z-30 bg-[#faf6ee]/95 backdrop-blur-sm border-b border-[var(--color-linen)]">
+      <header className="sticky top-0 z-30 bg-[#0c251d]/95 backdrop-blur-sm border-b brass-rule shadow-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-[var(--color-ink)] hover:opacity-85 transition-opacity min-h-[44px]"
+            className="flex items-center gap-2.5 text-[#fbf4e4] hover:opacity-90 transition-opacity min-h-[44px]"
           >
             <img
               src="/icons/favicon.svg"
               alt=""
-              className="h-8 w-8 rounded-md"
+              className="h-8 w-8 rounded-md border border-[#c49a48]/60 shadow-sm"
               width={32}
               height={32}
             />
-            <span className="font-serif-display text-lg font-medium tracking-tight leading-none">
+            <span className="font-serif-display text-lg font-medium tracking-tight leading-none text-[#fbf4e4]">
               The Little Post Office
             </span>
           </Link>
@@ -38,14 +40,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <>
                 <Link
                   to="/letters"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] px-3 text-sm font-medium text-[var(--color-ink-muted)] hover:bg-[var(--color-parchment)] hover:text-[var(--color-ink)] transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] px-3 text-sm font-medium text-[#e9dec6] hover:bg-[#194234] hover:text-[#fffdf7] transition-colors"
                 >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <Mail className="h-4 w-4 text-[#c49a48]" aria-hidden="true" />
                   <span className="hidden sm:inline">My Letters</span>
                 </Link>
                 <Link
                   to="/letters/new"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] bg-[var(--color-terracotta)] px-3 text-sm font-medium text-[#fffdf9] hover:bg-[var(--color-terracotta-dark)] transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] bg-[#8e1b22] border border-[#c49a48]/45 px-3.5 text-sm font-medium text-[#fff7eb] hover:bg-[#6f1218] transition-colors shadow-sm"
                 >
                   <Feather className="h-4 w-4" aria-hidden="true" />
                   <span>Write</span>
@@ -53,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   to="/settings"
                   aria-label="Settings"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] text-[var(--color-ink-muted)] hover:bg-[var(--color-parchment)] hover:text-[var(--color-ink)] transition-colors"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] text-[#e9dec6] hover:bg-[#194234] hover:text-[#fffdf7] transition-colors"
                 >
                   <Settings className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -61,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 to="/sign-in"
-                className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[var(--color-linen)] bg-[#fffdf9] px-4 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-parchment)] transition-colors"
+                className="inline-flex min-h-[44px] items-center rounded-[8px] border border-[#c49a48]/70 bg-[#194234] px-4 text-sm font-medium text-[#fbf4e4] hover:bg-[#215442] transition-colors"
               >
                 Sign in
               </Link>
@@ -74,8 +76,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-[var(--color-linen)] px-4 py-6 text-center text-xs text-[var(--color-ink-muted)]">
-        Made for words worth keeping. Your handwriting always stays untouched.
+      <footer className="border-t brass-rule bg-[#0c251d]/80 px-4 py-6 text-center text-xs text-[#d6cbb3]">
+        Made for words worth keeping · Your handwriting always stays untouched.
       </footer>
     </div>
   );

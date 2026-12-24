@@ -46,13 +46,15 @@ export function NewLetterPage() {
     <div className="mx-auto max-w-lg space-y-6">
       <Link
         to="/letters"
-        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[#e7dcc5] hover:text-[#fffdf7] transition-colors"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4 text-[#c49a48]" aria-hidden="true" />
         <span>My letters</span>
       </Link>
 
-      <div className="paper-surface rounded-[14px] p-6 sm:p-8">
+      <div className="paper-surface rounded-[14px] overflow-hidden">
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <div className="p-6 sm:p-8">
         <h1 className="text-3xl font-medium text-[var(--color-ink)]">Start a new letter</h1>
         <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
           Everything here is optional — you can go straight to photographing your handwritten pages.
@@ -115,6 +117,7 @@ export function NewLetterPage() {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </form>
+      </div>
       </div>
     </div>
   );

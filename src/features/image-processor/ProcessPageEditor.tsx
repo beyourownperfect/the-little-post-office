@@ -287,7 +287,7 @@ export function ProcessPageEditor() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[var(--color-ink-muted)]">
+      <div className="py-16 text-center text-sm text-[#d6cbb3]">
         Loading your handwritten page…
       </div>
     );
@@ -317,9 +317,9 @@ export function ProcessPageEditor() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={`/letters/${letterId}/pages`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[#e7dcc5] hover:text-[#fffdf7] transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 text-[#c49a48]" aria-hidden="true" />
           <span>Page {pageIndex + 1}</span>
         </Link>
 
@@ -328,6 +328,7 @@ export function ProcessPageEditor() {
             variant="ghost"
             size="sm"
             aria-label="Undo"
+            className="!text-[#fbf4e4] hover:!bg-[#194234]"
             disabled={!history || history.past.length === 0}
             onClick={handleUndo}
           >
@@ -337,6 +338,7 @@ export function ProcessPageEditor() {
             variant="ghost"
             size="sm"
             aria-label="Redo"
+            className="!text-[#fbf4e4] hover:!bg-[#194234]"
             disabled={!history || history.future.length === 0}
             onClick={handleRedo}
           >
@@ -355,7 +357,7 @@ export function ProcessPageEditor() {
         </div>
       )}
       {notice && (
-        <div className="rounded-[10px] border border-[#cdd8c8] bg-[#ebf0e8] px-4 py-2.5 text-sm text-[var(--color-sage)]">
+        <div className="rounded-[10px] border border-[#8db8a2] bg-[#e2f0e8] px-4 py-2.5 text-sm text-[#174d36] shadow-sm">
           {notice}
         </div>
       )}
@@ -373,8 +375,8 @@ export function ProcessPageEditor() {
               }}
               className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'finish'
-                  ? 'bg-[var(--color-ink)] text-[#fffdf9]'
-                  : 'bg-[#fffdf9] text-[var(--color-ink-muted)] border border-[var(--color-linen)]'
+                  ? 'bg-[#fbf4e4] text-[#1c1b18] border border-[#c49a48]/80 shadow-sm'
+                  : 'bg-[#0c251d]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#194234]'
               }`}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -385,8 +387,8 @@ export function ProcessPageEditor() {
               onClick={() => setMode('crop')}
               className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'crop'
-                  ? 'bg-[var(--color-ink)] text-[#fffdf9]'
-                  : 'bg-[#fffdf9] text-[var(--color-ink-muted)] border border-[var(--color-linen)]'
+                  ? 'bg-[#fbf4e4] text-[#1c1b18] border border-[#c49a48]/80 shadow-sm'
+                  : 'bg-[#0c251d]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#194234]'
               }`}
             >
               <Crop className="h-4 w-4" aria-hidden="true" />
@@ -405,7 +407,7 @@ export function ProcessPageEditor() {
                 onCommit={(nextQuad) => commitConfig({ ...config, cropQuad: nextQuad })}
               />
             ) : (
-              <div className="relative flex items-center justify-center rounded-[8px] bg-[var(--color-desk)] p-2 sm:p-4 min-h-[300px]">
+              <div className="relative flex items-center justify-center rounded-[8px] bg-[#16382c] p-3 sm:p-5 min-h-[300px] border border-[#c49a48]/35">
                 {displayedImageUrl && (
                   <img
                     src={displayedImageUrl}

@@ -11,13 +11,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--color-terracotta)] text-[#fffdf9] hover:bg-[var(--color-terracotta-dark)] border border-transparent shadow-sm',
+    'bg-[#8e1b22] text-[#fff7eb] hover:bg-[#6f1218] border border-[#c49a48]/55 shadow-sm',
   secondary:
-    'bg-[#fffdf9] text-[var(--color-ink)] hover:bg-[var(--color-parchment)] border border-[var(--color-linen)]',
+    'bg-[#fbf4e4] text-[#1c1b18] hover:bg-[#eedfbe] border border-[#c49a48]/75 shadow-sm',
   ghost:
-    'bg-transparent text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-parchment)] border border-transparent',
+    'bg-transparent text-[#5c4e3c] hover:text-[#1c1b18] hover:bg-[#e8d7b6]/70 border border-transparent',
   danger:
-    'bg-[#fffdf9] text-[var(--color-danger)] hover:bg-[#fbefee] border border-[#e3c3c1]',
+    'bg-[#fbf4e4] text-[#9a1b21] hover:bg-[#f6dfdf] border border-[#d6989b]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

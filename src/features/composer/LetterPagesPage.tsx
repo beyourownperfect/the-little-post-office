@@ -228,7 +228,7 @@ export function LetterPagesPage() {
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-sm text-[var(--color-ink-muted)]">
+      <div className="py-16 text-center text-sm text-[#d6cbb3]">
         Opening your letter pages…
       </div>
     );
@@ -252,9 +252,9 @@ export function LetterPagesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/letters"
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-[#e7dcc5] hover:text-[#fffdf7] transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 text-[#c49a48]" aria-hidden="true" />
           <span>My letters</span>
         </Link>
         <StatusBadge status={letter.status} />
@@ -262,14 +262,14 @@ export function LetterPagesPage() {
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-medium text-[var(--color-ink)]">
+          <h1 className="text-3xl font-medium text-[#fbf4e4]">
             {formatLetterTitle(letter)}
           </h1>
-          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+          <p className="mt-1 text-sm text-[#d6cbb3]">
             Upload your handwritten pages in order. Originals stay completely untouched.
           </p>
         </div>
-        <p className="font-mono-meta text-xs text-[var(--color-ink-muted)]">
+        <p className="font-mono-meta text-xs text-[#e5c378]">
           {pages.length} / {MAX_PAGES_PER_LETTER} pages
         </p>
       </div>
@@ -282,10 +282,10 @@ export function LetterPagesPage() {
         }}
         onDragLeave={() => setIsDraggingOver(false)}
         onDrop={handleDrop}
-        className={`rounded-[14px] border-2 border-dashed p-6 sm:p-8 text-center transition-colors ${
+        className={`rounded-[14px] border-2 border-dashed p-6 sm:p-8 text-center transition-colors shadow-md ${
           isDraggingOver
-            ? 'border-[var(--color-terracotta)] bg-[var(--color-parchment)]'
-            : 'border-[var(--color-linen)] bg-[#fffdf9]'
+            ? 'border-[#8e1b22] bg-[#f5e9d0] text-[#1c1b18]'
+            : 'border-[#c49a48]/70 bg-[#fbf4e4] text-[#1c1b18]'
         }`}
       >
         <Upload className="mx-auto h-7 w-7 text-[var(--color-sepia)]" aria-hidden="true" />
@@ -360,7 +360,7 @@ export function LetterPagesPage() {
               <button
                 type="button"
                 onClick={() => navigate(`/letters/${letter.id}/pages/${page.id}/edit`)}
-                className="relative aspect-[3/4] w-full bg-[var(--color-parchment)] overflow-hidden cursor-pointer group"
+                className="relative aspect-[3/4] w-full bg-[#e6d6b5] overflow-hidden cursor-pointer group"
                 aria-label={`Edit Page ${index + 1}`}
               >
                 <img

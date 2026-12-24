@@ -1,11 +1,11 @@
 import { STATUS_LABELS, type LetterStatus } from '../domain/letter';
 
 const STATUS_STYLES: Record<LetterStatus, string> = {
-  draft: 'bg-[var(--color-parchment)] text-[var(--color-ink-muted)] border-[var(--color-linen)]',
-  sent: 'bg-[#f4ecdc] text-[#7a5821] border-[#e2cfa9]',
-  opened: 'bg-[#ebf0e8] text-[var(--color-sage)] border-[#cdd8c8]',
-  read: 'bg-[#e6efe2] text-[#455a41] border-[#bfd1b8]',
-  revoked: 'bg-[#f6eae9] text-[var(--color-danger)] border-[#e3c5c3]',
+  draft: 'bg-[#ebe0c8] text-[#4c3e2d] border-[#c4a772]',
+  sent: 'bg-[#dde7f6] text-[#17427a] border-[#8aa8d3]',
+  opened: 'bg-[#dceee4] text-[#174d36] border-[#7fb098]',
+  read: 'bg-[#d4e8dc] text-[#123d2b] border-[#5f977c]',
+  revoked: 'bg-[#f6dfdf] text-[#8e1b22] border-[#d6989b]',
 };
 
 export function StatusBadge({ status }: { status: LetterStatus }) {

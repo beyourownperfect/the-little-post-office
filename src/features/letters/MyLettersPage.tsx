@@ -53,14 +53,14 @@ export function MyLettersPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-medium text-[var(--color-ink)]">My Letters</h1>
-          <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+          <h1 className="text-3xl font-medium text-[#fbf4e4]">My Letters</h1>
+          <p className="mt-1 text-sm text-[#d6cbb3]">
             Your private correspondence desk — drafts and saved pages.
           </p>
         </div>
         <Link
           to="/letters/new"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] bg-[var(--color-terracotta)] px-4 py-2 text-sm font-medium text-[#fffdf9] hover:bg-[var(--color-terracotta-dark)] transition-colors"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] border border-[#c49a48]/55 bg-[#8e1b22] px-4 py-2 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#6f1218] transition-colors"
         >
           <Feather className="h-4 w-4" aria-hidden="true" />
           <span>Write a letter</span>
@@ -107,7 +107,7 @@ export function MyLettersPage() {
             >
               <Link
                 to={`/letters/${letter.id}/pages`}
-                className="relative flex aspect-[4/3] items-center justify-center bg-[var(--color-parchment)] overflow-hidden"
+                className="relative flex aspect-[4/3] items-center justify-center bg-[#e7d7b8] overflow-hidden border-b border-[#d8c299]"
               >
                 {letter.coverThumbnailUrl ? (
                   <img
@@ -142,7 +142,7 @@ export function MyLettersPage() {
                 <div className="mt-auto pt-4 flex items-center justify-between gap-2">
                   <Link
                     to={`/letters/${letter.id}/pages`}
-                    className="inline-flex min-h-[40px] items-center rounded-[8px] border border-[var(--color-linen)] bg-[var(--color-ivory)] px-3 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-parchment)] transition-colors"
+                    className="inline-flex min-h-[40px] items-center rounded-[8px] border border-[#c49a48]/70 bg-[#fbf4e4] px-3 text-sm font-medium text-[#1c1b18] hover:bg-[#eedfbe] transition-colors"
                   >
                     Open pages
                   </Link>

@@ -12,24 +12,31 @@ Think: sunlight through a linen curtain, a wooden writing desk, thick cream cott
 - Cluttered toolbars, badges everywhere, or busy social chrome.
 - Decorative handwriting fonts used to *replace* or imitate the sender's actual handwritten pages.
 
-## 2. Color Palette (CSS Custom Properties)
+## 2. Color Palette — Heritage Postal Desk (Inspired by Canva Vintage Stationery Board)
+
+Moved away from washed-out pale beige to a rich, saturated, unmistakably postal aesthetic inspired by an **emerald leather writing desk, aged cotton vellum, oxblood sealing wax, Par Avion cobalt airmail stripes, and antique burnished brass**.
 
 | Token | Hex | Role |
 | --- | --- | --- |
-| `--color-ivory` | `#FAF6EE` | Primary page background |
-| `--color-parchment` | `#F1E8D6` | Elevated letter/paper surfaces, envelope base |
-| `--color-linen` | `#E5D8C1` | Subtle borders, dividers, inactive tracks |
-| `--color-desk` | `#E8DFCF` | Warm backdrop surrounding letter pages in Reader |
-| `--color-ink` | `#2B231D` | Primary text (deep warm sepia-black, high contrast) |
-| `--color-ink-muted` | `#66584A` | Secondary captions, timestamps, helper copy |
-| `--color-sepia` | `#8B6D52` | Faded brown accents, outlines, icons |
-| `--color-terracotta` | `#A9503B` | Primary action buttons, wax seal hero accent |
-| `--color-terracotta-dark` | `#873C2B` | Pressed/hover state for primary buttons |
-| `--color-sage` | `#5F735B` | Dusty green status (`Opened` / subtle accents) |
-| `--color-gold` | `#C0964D` | Subtle stamp/postmark/highlight accents |
-| `--color-danger` | `#993A35` | Destructive actions (delete, revoke) |
+| `--color-desk-deep` | `#0C251D` | Deep banker's-green header, footer & chrome |
+| `--color-desk-bg` | `#123328` | Primary emerald leather writing-desk backdrop |
+| `--color-ivory` | `#FBF4E4` | Elevated sunlit parchment cards & inputs |
+| `--color-parchment` | `#F5E9D0` | Main antique cotton vellum letter sheets |
+| `--color-vellum-edge` | `#D8C299` | Warm aged paper edge borders |
+| `--color-ink` | `#1C1B18` | Primary fountain-pen ink on paper surfaces |
+| `--color-ink-muted` | `#5C4E3C` | Secondary captions & timestamps on paper |
+| `--color-ink-on-desk` | `#F5E9D0` | High-contrast cream headings directly on the emerald desk |
+| `--color-terracotta` | `#8E1B22` | Primary action buttons & oxblood crimson wax seal |
+| `--color-terracotta-dark` | `#6F1218` | Pressed/hover state for wax seal buttons |
+| `--color-cobalt` | `#1B4F9A` | Par Avion airmail blue & postal accents |
+| `--color-gold` | `#C49A48` | Antique brass hairline rules, stamps & focus rings |
+| `--color-sage` | `#2D5D48` | Heritage green status (`Opened` / `Read`) |
+| `--color-danger` | `#9A1B21` | Destructive actions (delete, revoke) |
 
-Verify all foreground/background combinations meet **WCAG 2.1 AA (≥ 4.5:1)** for body text and **≥ 3:1** for large text/controls during implementation.
+### Signature Vintage Postal Accents
+- **`.airmail-stripe`:** Crisp diagonal Par Avion crimson (`#9A1B21`), cream (`#F5E9D0`), and cobalt (`#1B4F9A`) ribbon crowning the app shell, sign-in card, new-letter sheet, and featured envelope preview.
+- **`.stamp-frame`:** Dashed perforated postage-stamp border with double antique-brass inner hairline.
+- **`.brass-rule`:** Hairline burnished-gold dividers anchoring the emerald desk chrome.
 
 ## 3. Typography
 

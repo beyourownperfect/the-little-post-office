@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Heritage Postal Desk Redesign — Canva-Inspired Theme (2026-12-24)
+#### Changed
+- Used connected Canva plugin to generate a 3-slide vintage correspondence design board ([The Little Post Office — Vintage Correspondence Board](https://www.canva.com/d/k4gAGLeBgDeK7tx)) and desk flat-lay mood image (`MAHeooqzybc`).
+- Replaced the pale cream/terracotta theme across the entire app, `DESIGN_SYSTEM.md`, `index.html`, `vite.config.ts` manifest, and PWA icons with the **Heritage Postal Desk** palette: Bottle Green (`#0C251D` / `#162E25`), Emerald Velvet (`#123328`), Cotton Rag Vellum (`#F5E9D0` / `#FBF4E4`), Oxblood Crimson Sealing Wax (`#8E1B22`), Par Avion Cobalt (`#1B4B84`), and Burnished Brass (`#C49A48`).
+- Switched postmark monospace font to `Courier Prime` for authentic typewriter/postmark character.
+- Added tactile CSS vintage postal details: diagonal `.airmail-stripe` ribbons, dashed `.stamp-frame` postage stamps, hairline `.brass-rule` dividers, and the `.brass-filigree-frame` corner-dot stationery frame from Canva Slide 2 on the Home screen envelope preview.
+
 ### Phase 1 — Functional Core Application (2026-12-24)
 #### Added
 - Scaffolded React 19 + TypeScript (strict, `noUncheckedIndexedAccess`) + Vite 6 + Tailwind CSS v3 (chosen for pure-JS cross-architecture compatibility including 32-bit Windows Node `win32-ia32`) + React Router v7 + Zod + Vitest + Testing Library + `vite-plugin-pwa` (Workbox configured with `NetworkOnly` for Supabase API and `/l/*` routes).

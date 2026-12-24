@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'The Little Post Office',
         short_name: 'Post Office',
         description: 'A quiet digital home for handwritten letters.',
-        theme_color: '#FAF6EE',
-        background_color: '#FAF6EE',
+        theme_color: '#0C251D',
+        background_color: '#123328',
         display: 'standalone',
         start_url: '/',
         icons: [

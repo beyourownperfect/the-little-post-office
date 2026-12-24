@@ -8,7 +8,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40dvh] items-center justify-center text-sm text-[var(--color-ink-muted)]">
+      <div className="flex min-h-[40dvh] items-center justify-center text-sm text-[#d6cbb3]">
         Opening the post office…
       </div>
     );

@@ -7,63 +7,103 @@ export function HomePage() {
 
   return (
     <div className="space-y-12 py-4 sm:py-10">
-      <section className="mx-auto max-w-2xl text-center">
-        <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[var(--color-sepia)]">
-          Personal Correspondence
-        </p>
-        <h1 className="mt-4 text-4xl sm:text-5xl font-medium leading-[1.12] text-[var(--color-ink)]">
+      <section className="mx-auto max-w-3xl text-center">
+        {/* Vintage postmark emblem */}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#c49a48]/55 bg-[#0c251d]/70 px-4 py-1.5 font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
+          <span>Par Avion</span>
+          <span aria-hidden="true">·</span>
+          <span>Personal Correspondence</span>
+        </div>
+
+        <h1 className="mt-5 text-4xl sm:text-5xl font-medium leading-[1.12] text-[#fbf4e4]">
           Some things are still worth writing down.
         </h1>
-        <p className="mt-5 text-base sm:text-lg leading-relaxed text-[var(--color-ink-muted)]">
-          Write your letter on real paper, photograph the pages, gently restore the paper without touching a single stroke of your handwriting, and keep it ready to seal and share.
+        <p className="mx-auto mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-[#dfd5be]">
+          Write your letter on real paper, photograph the pages, gently restore the paper without touching a single stroke of your handwriting, and keep it ready to seal and send.
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <Link
             to={user ? '/letters/new' : '/sign-in'}
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] bg-[var(--color-terracotta)] px-7 py-3 text-base font-medium text-[#fffdf9] shadow-sm hover:bg-[var(--color-terracotta-dark)] transition-colors"
+            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c49a48]/60 bg-[#8e1b22] px-7 py-3 text-base font-medium text-[#fff7eb] shadow-md hover:bg-[#6f1218] transition-colors"
           >
             <Feather className="h-4 w-4" aria-hidden="true" />
             <span>Write a letter</span>
           </Link>
           <Link
             to={user ? '/letters' : '/sign-in'}
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[var(--color-linen)] bg-[#fffdf9] px-6 py-3 text-base font-medium text-[var(--color-ink)] hover:bg-[var(--color-parchment)] transition-colors"
+            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c49a48]/70 bg-[#fbf4e4] px-6 py-3 text-base font-medium text-[#1c1b18] shadow-md hover:bg-[#eedfbe] transition-colors"
           >
-            <MailOpen className="h-4 w-4" aria-hidden="true" />
+            <MailOpen className="h-4 w-4 text-[#8e1b22]" aria-hidden="true" />
             <span>My letters</span>
           </Link>
+        </div>
+
+        {/* Decorative vintage airmail envelope preview resting on the desk */}
+        <div className="mx-auto mt-10 max-w-md paper-surface rounded-[10px] overflow-hidden text-left">
+          <div className="airmail-stripe w-full" aria-hidden="true" />
+          <div className="p-4 sm:p-5">
+            <div className="brass-filigree-frame p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono-meta text-[11px] uppercase tracking-[0.16em] text-[#1b4b84] font-medium">
+                    By Air Mail · Private Keep
+                  </p>
+                  <p className="mt-1.5 font-serif-display text-xl font-medium text-[#1c1b18]">
+                    Written slowly, sealed with care.
+                  </p>
+                  <p className="mt-1 text-sm text-[#5c4e3c]">
+                    Ink on warm cotton rag vellum, framed in antique brass.
+                  </p>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="stamp-frame flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-[2px] font-mono-meta text-[11px] font-semibold"
+                >
+                  <Feather className="h-4 w-4" />
+                  <span className="mt-0.5">₹5</span>
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-[#d8c299] pt-3">
+                <span className="font-mono-meta text-xs text-[#5c4e3c]">PAR AVION · DESK NO. 01</span>
+                <span className="inline-flex h-7 items-center rounded-full bg-[#8e1b22] border border-[#c0923e]/60 px-3 text-xs font-medium text-[#fff7eb] shadow-sm">
+                  Wax Sealed
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="airmail-stripe w-full" aria-hidden="true" />
         </div>
       </section>
 
       <section className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
         <div className="paper-card rounded-[12px] p-5">
-          <Heart className="h-5 w-5 text-[var(--color-terracotta)]" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-medium text-[var(--color-ink)]">
+          <Heart className="h-5 w-5 text-[#8e1b22]" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
             Your real handwriting
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
             Never rewritten, corrected, or generated by AI. Every crop and vintage paper tone is reversible.
           </p>
         </div>
 
         <div className="paper-card rounded-[12px] p-5">
-          <Lock className="h-5 w-5 text-[var(--color-sage)]" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-medium text-[var(--color-ink)]">
+          <Lock className="h-5 w-5 text-[#1b4f9a]" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
             Private by design
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
             No feeds, likes, or public profiles. Photo location metadata is stripped automatically when preparing pages.
           </p>
         </div>
 
         <div className="paper-card rounded-[12px] p-5">
-          <MailOpen className="h-5 w-5 text-[var(--color-gold)]" aria-hidden="true" />
-          <h2 className="mt-3 text-lg font-medium text-[var(--color-ink)]">
+          <MailOpen className="h-5 w-5 text-[#9a722a]" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
             Built for quiet delight
           </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-muted)]">
-            Coming next: vintage envelopes, wax seals, private links, and a vibrant pixel-art village post office.
+          <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
+            Coming next: vintage envelopes, stamps, wax seals, private links, and a vibrant pixel-art village post office.
           </p>
         </div>
       </section>

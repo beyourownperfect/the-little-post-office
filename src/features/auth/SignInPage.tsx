@@ -64,9 +64,11 @@ export function SignInPage() {
 
   return (
     <div className="mx-auto max-w-md py-8 sm:py-16">
-      <div className="paper-surface rounded-[14px] p-6 sm:p-8">
+      <div className="paper-surface rounded-[14px] overflow-hidden">
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <div className="p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#fffdf9] border border-[var(--color-linen)] text-[var(--color-terracotta)]">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#8e1b22] border border-[#c49a48]/60 text-[#fff7eb] shadow-sm">
             <Mail className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-medium text-[var(--color-ink)]">
@@ -166,6 +168,7 @@ export function SignInPage() {
             </Button>
           </form>
         )}
+      </div>
       </div>
     </div>
   );

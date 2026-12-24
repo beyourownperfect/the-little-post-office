@@ -38,8 +38,8 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div>
-        <h1 className="text-3xl font-medium text-[var(--color-ink)]">Settings</h1>
-        <p className="mt-1 text-sm text-[var(--color-ink-muted)]">
+        <h1 className="text-3xl font-medium text-[#fbf4e4]">Settings</h1>
+        <p className="mt-1 text-sm text-[#d6cbb3]">
           Keep your post office quiet and personal.
         </p>
       </div>

@@ -1,26 +1,33 @@
 :root {
-  /* Core stationery palette */
-  --color-ivory: #faf6ee;
-  --color-parchment: #f1e8d6;
-  --color-linen: #e5d8c1;
-  --color-desk: #e8dfcf;
-  --color-ink: #2b231d;
-  --color-ink-muted: #66584a;
-  --color-sepia: #8b6d52;
-  --color-terracotta: #a9503b;
-  --color-terracotta-dark: #873c2b;
-  --color-sage: #5f735b;
-  --color-gold: #c0964d;
-  --color-danger: #993a35;
+  /* Canva-inspired Heritage Postal Desk palette */
+  --color-desk-deep: #0c251d;
+  --color-desk-bg: #123328;
+  --color-desk-elevated: #194234;
+  --color-ivory: #fbf4e4;
+  --color-parchment: #f5e9d0;
+  --color-vellum-edge: #d8c299;
+  --color-linen: #d6c3a1;
+  --color-desk: #163b2f;
+  --color-ink: #1c1b18;
+  --color-ink-muted: #5c4e3c;
+  --color-ink-on-desk: #f5e9d0;
+  --color-ink-on-desk-muted: #c8cbbd;
+  --color-sepia: #78532c;
+  --color-terracotta: #8e1b22; /* Oxblood crimson sealing wax */
+  --color-terracotta-dark: #6f1218;
+  --color-cobalt: #1b4f9a; /* Par Avion airmail blue */
+  --color-sage: #2d5d48;
+  --color-gold: #c49a48; /* Antique burnished brass */
+  --color-danger: #9a1b21;
 
   /* Typography */
   --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-sans: 'Source Sans 3', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: 'Courier Prime', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Shadows */
-  --shadow-paper: 0 8px 24px rgba(43, 35, 29, 0.08), 0 1px 2px rgba(43, 35, 29, 0.05);
-  --shadow-soft: 0 4px 14px rgba(43, 35, 29, 0.06);
+  --shadow-paper: 0 14px 34px rgba(5, 16, 12, 0.36), 0 2px 6px rgba(5, 16, 12, 0.24);
+  --shadow-soft: 0 8px 22px rgba(5, 16, 12, 0.28), 0 1px 3px rgba(5, 16, 12, 0.2);
 
   /* Radii */
   --radius-sm: 4px;
