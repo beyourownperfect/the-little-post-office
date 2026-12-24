@@ -4,8 +4,8 @@
 
 **The Little Post Office** is a personal, mobile-first Progressive Web App (PWA) for turning photographs of real handwritten letters into warm, vintage digital correspondence — packaged in a digital envelope and delivered through a private link with an optional cozy pixel-art village experience.
 
-> **Status:** Phase 1 Complete (Functional Core Sender Studio + Local-First Mode + Supabase Migrations Ready)  
-> Next: Phase 2 (Envelopes, stamps, wax seals, private shareable links & Edge Functions). See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for the phased build roadmap.
+> **Status:** Phase 2 Complete (Envelopes, Stamps, Wax Seals, Private Share Links, Revocation & Edge Functions)  
+> Next: Phase 3 (Vibrant saturated interactive pixel-art village, wax-seal opening animation & full-focus Letter Reader). See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for the phased build roadmap.
 
 ## Core Philosophy
 

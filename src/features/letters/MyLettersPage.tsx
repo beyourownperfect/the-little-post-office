@@ -4,6 +4,7 @@ import { Feather, FileText, Trash2 } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatLetterTitle, formatShortDate, type LetterSummary } from '../../domain/letter';
+import { deleteLocalEnvelopeAndLinks } from '../../services/deliveryService';
 import { getLetterRepository } from '../../services/letterRepository';
 import { useAuth } from '../auth/AuthContext';
 
@@ -40,6 +41,7 @@ export function MyLettersPage() {
     }
     setDeletingId(letter.id);
     try {
+      await deleteLocalEnvelopeAndLinks(letter.id);
       await getLetterRepository().deleteLetter(letter.id);
       setLetters((prev) => prev.filter((item) => item.id !== letter.id));
     } catch (err) {
@@ -106,7 +108,7 @@ export function MyLettersPage() {
               className="paper-card flex flex-col overflow-hidden rounded-[12px] transition-shadow hover:shadow-md"
             >
               <Link
-                to={`/letters/${letter.id}/pages`}
+                to={`/letters/${letter.id}`}
                 className="relative flex aspect-[4/3] items-center justify-center bg-[#e7d7b8] overflow-hidden border-b border-[#d8c299]"
               >
                 {letter.coverThumbnailUrl ? (
@@ -127,7 +129,7 @@ export function MyLettersPage() {
               <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-2">
                   <Link
-                    to={`/letters/${letter.id}/pages`}
+                    to={`/letters/${letter.id}`}
                     className="font-serif-display text-lg font-medium text-[var(--color-ink)] hover:text-[var(--color-terracotta)] transition-colors line-clamp-1"
                   >
                     {formatLetterTitle(letter)}
@@ -141,10 +143,10 @@ export function MyLettersPage() {
 
                 <div className="mt-auto pt-4 flex items-center justify-between gap-2">
                   <Link
-                    to={`/letters/${letter.id}/pages`}
+                    to={`/letters/${letter.id}`}
                     className="inline-flex min-h-[40px] items-center rounded-[8px] border border-[#c49a48]/70 bg-[#fbf4e4] px-3 text-sm font-medium text-[#1c1b18] hover:bg-[#eedfbe] transition-colors"
                   >
-                    Open pages
+                    View details
                   </Link>
                   <Button
                     variant="ghost"

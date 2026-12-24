@@ -444,18 +444,18 @@ export function LetterPagesPage() {
       {pages.length > 0 && (
         <div className="paper-surface rounded-[12px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-[var(--color-ink)]">
-              Draft saved automatically
+            <p className="text-sm font-medium text-[#1c1b18]">
+              Happy with your pages?
             </p>
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              Envelope packaging, stamps, wax seals, and private share links arrive in Phase 2.
+            <p className="text-xs text-[#5c4e3c]">
+              Choose an envelope, postage stamp, and wax seal — then create your private share link.
             </p>
           </div>
           <Link
-            to="/letters"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[var(--color-linen)] bg-[#fffdf9] px-4 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-parchment)] transition-colors"
+            to={`/letters/${letter.id}/envelope`}
+            className="inline-flex min-h-[46px] items-center justify-center rounded-[8px] border border-[#c49a48]/55 bg-[#8e1b22] px-5 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#6f1218] transition-colors"
           >
-            Back to My Letters
+            Package in envelope →
           </Link>
         </div>
       )}

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Phase 2 — Envelope Packaging & Private Delivery (2026-12-24)
+#### Added
+- Added vintage correspondence domain catalogs (`src/domain/envelope.ts`): 6 envelope themes (`Par Avion Airmail`, `Cotton Vellum`, `Aged Kraft Parcel`, `Heritage Emerald`, `Midnight Indigo`, `Registered Mail`), 6 illustrated postage stamps, and 6 glossy wax seal styles with Zod validation.
+- Added cryptographic delivery token utilities (`src/domain/token.ts`) generating 256-bit CSPRNG URL-safe tokens + SHA-256 hex digests, and share link builders (`src/domain/delivery.ts`) for Copy, native `navigator.share`, WhatsApp, Telegram, and `mailto:`.
+- Added live interactive `<EnvelopePreview />` component with triangular flap fold, diagonal airmail stripes / Registered `R` badge, brass filigree corner-dot frame, circular postmark cancellation, dashed postage stamp, and 3D-shaded embossed wax seal.
+- Added sender packaging & delivery screens: `EnvelopePackagingPage` (`/letters/:id/envelope`), `SendLetterPage` (`/letters/:id/send`), `LetterDetailsPage` (`/letters/:id` with postmark history, re-copy active link, link rotation, revocation, and full deletion).
+- Added Phase 2 recipient arrival & reading route (`/l/:token`, `RecipientLetterPage`) with zero account required, `noindex, nofollow` meta injection, uniform `letter_unavailable` state for invalid/revoked links, conditional download link, and `read` status event.
+- Added unified `deliveryService.ts` supporting both **local-first encrypted mode** (non-extractable Web Crypto AES-256-GCM key in IndexedDB + SHA-256 hash — never plaintext!) and **Supabase Edge Function mode**.
+- Added 3 Supabase Edge Functions: `_shared/crypto.ts`, `manage-delivery-link` (authenticated sender `issue`/`get`/`revoke` with AES-256-GCM encrypted re-copy), `resolve-delivery` (unauthenticated recipient resolver minting 30-min signed URLs for `processed_image_path` only + deduplicated `opened` event), and `record-letter-event` (single `read` transition).
+- Added 9 new Phase 2 unit & component tests (27/27 total tests passing).
+
 ### Heritage Postal Desk Redesign — Canva-Inspired Theme (2026-12-24)
 #### Changed
 - Used connected Canva plugin to generate a 3-slide vintage correspondence design board ([The Little Post Office — Vintage Correspondence Board](https://www.canva.com/d/k4gAGLeBgDeK7tx)) and desk flat-lay mood image (`MAHeooqzybc`).

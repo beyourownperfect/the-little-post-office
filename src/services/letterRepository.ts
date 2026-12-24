@@ -2,6 +2,7 @@ import { createStore, del, get, keys, set } from 'idb-keyval';
 import { APP_CONFIG } from '../app/config';
 import type {
   LetterEvent,
+  LetterEventType,
   LetterMetadata,
   LetterStatus,
   LetterSummary,
@@ -59,6 +60,12 @@ export interface LetterRepository {
   getLetter(letterId: string): Promise<LetterDetail | null>;
   createLetter(senderId: string, metadata?: Partial<LetterMetadata>): Promise<LetterSummary>;
   updateLetterMetadata(letterId: string, metadata: Partial<LetterMetadata>): Promise<LetterSummary>;
+  updateLetterStatus(
+    letterId: string,
+    status: LetterStatus,
+    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+  ): Promise<void>;
+  recordLocalEvent(letterId: string, eventType: LetterEventType): Promise<void>;
   deleteLetter(letterId: string): Promise<void>;
   addPage(input: AddPageInput): Promise<LetterPageRecord>;
   getPageOriginalBlob(letterId: string, pageId: string): Promise<Blob>;
@@ -277,6 +284,34 @@ class LocalLetterRepository implements LetterRepository {
     const detail = await this.getLetter(letterId);
     if (!detail) throw new Error('Letter could not be loaded.');
     return detail.letter;
+  }
+
+  async updateLetterStatus(
+    letterId: string,
+    status: LetterStatus,
+    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+  ): Promise<void> {
+    const row = await get<LocalLetterRow>(letterId, letterStore);
+    if (!row) return;
+    const updated: LocalLetterRow = {
+      ...row,
+      status,
+      sentAt: timestamps?.sentAt !== undefined ? timestamps.sentAt : row.sentAt,
+      openedAt: timestamps?.openedAt !== undefined ? timestamps.openedAt : row.openedAt,
+      revokedAt: timestamps?.revokedAt !== undefined ? timestamps.revokedAt : row.revokedAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await set(letterId, updated, letterStore);
+  }
+
+  async recordLocalEvent(letterId: string, eventType: LetterEventType): Promise<void> {
+    const event: LetterEvent = {
+      id: crypto.randomUUID(),
+      letterId,
+      eventType,
+      createdAt: new Date().toISOString(),
+    };
+    await set(event.id, event, eventStore);
   }
 
   async deleteLetter(letterId: string): Promise<void> {
@@ -652,6 +687,23 @@ class SupabaseLetterRepository implements LetterRepository {
     const detail = await this.getLetter(letterId);
     if (!detail) throw new Error('Letter not found after update.');
     return detail.letter;
+  }
+
+  async updateLetterStatus(
+    letterId: string,
+    status: LetterStatus,
+    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+  ): Promise<void> {
+    const patch: Record<string, unknown> = { status };
+    if (timestamps?.sentAt !== undefined) patch.sent_at = timestamps.sentAt;
+    if (timestamps?.openedAt !== undefined) patch.opened_at = timestamps.openedAt;
+    if (timestamps?.revokedAt !== undefined) patch.revoked_at = timestamps.revokedAt;
+    await this.client.from('letters').update(patch).eq('id', letterId);
+  }
+
+  async recordLocalEvent(letterId: string, eventType: LetterEventType): Promise<void> {
+    if (!['created', 'sent', 'link_issued', 'revoked'].includes(eventType)) return;
+    await this.client.from('letter_events').insert({ letter_id: letterId, event_type: eventType });
   }
 
   async deleteLetter(letterId: string): Promise<void> {
