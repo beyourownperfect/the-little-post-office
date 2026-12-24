@@ -36,7 +36,7 @@ function NotFoundPage() {
 
 export function AppRouter() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         {/* Recipient route: zero account required, minimal distraction-free frame */}
         <Route

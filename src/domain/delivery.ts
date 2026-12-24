@@ -2,7 +2,11 @@ export function buildShareUrl(token: string, origin?: string): string {
   const base =
     origin ??
     (typeof window !== 'undefined' ? window.location.origin : 'https://the-little-post-office.app');
-  return `${base.replace(/\/$/, '')}/l/${encodeURIComponent(token)}`;
+  const appBase =
+    typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+      ? import.meta.env.BASE_URL.replace(/\/$/, '')
+      : '';
+  return `${base.replace(/\/$/, '')}${appBase}/l/${encodeURIComponent(token)}`;
 }
 
 export function buildShareMessage(recipientName: string, shareUrl: string): string {
