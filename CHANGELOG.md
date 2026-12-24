@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Phase 3 — Vibrant Interactive Pixel-Art Village & Letter Reader (2026-12-24)
+#### Added
+- Installed `phaser` strictly isolated inside `src/features/village/` and lazy-loaded via `React.lazy()` so sender studio and direct-open recipients never download it (`VillageExperience-*.js` excluded from initial PWA precache; precache stays at `741.13 KiB`).
+- Built original saturated 16-bit countryside village (`src/features/village/PostOfficeScene.ts`, `VillageExperience.tsx`): cobalt sky, drifting pixel clouds, glowing sun, emerald meadows, cobblestone lane, terracotta-roofed `POST` cottage with colorful bunting, glowing windows, wooden fences, trees, vivid flower beds, crimson mailbox with bobbing wax-sealed envelope, and animated pixel traveler.
+- Added 6 optional playful village interactions: sleepy orange tabby cat (hearts + purr chirp), brass post-office bell (swing + chime + notes), marigold/poppy/lavender flower beds (petal bursts), 2 toggleable golden lanterns, wooden welcome signpost, and `X/6 village moments` discovery pill, plus Web Audio SFX (`villageSound.ts`) with mute toggle.
+- Added accessible desktop (`WASD` / `Arrow` + `Space` / `Enter`) and mobile touch D-pad + contextual action button controls, `VillageErrorBoundary`, 6-second load timeout fallback, and `prefers-reduced-motion` awareness.
+- Added `EnvelopeOpeningSequence.tsx` (tap wax seal → crack → 3D flap lift → letter paper rise/unfold, with `Skip animation`).
+- Upgraded `LetterReader.tsx` with Heritage Postal Desk framing, Canva-inspired brass filigree corner-dot border, smooth multi-page scroll with page indicator & jump buttons, zoom (`75%–250%`, double-click zoom, reset), fullscreen toggle, and cross-origin Blob download.
+- Added 3 unit/component tests for opening sequence skip, reader zoom controls, and conditional download toggle (30/30 total tests passing).
+
 ### Audit, Bundle Optimization & Phase 2/3 Docs (2026-12-24)
 #### Added
 - `AUDIT_REPORT.md` documenting security, privacy, dependency, bundle, and UX audit of Phases 0–2.

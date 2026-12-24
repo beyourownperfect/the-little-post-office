@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download, MailOpen, ShieldAlert } from 'lucide-react';
+import { Compass, MailOpen, ShieldAlert } from 'lucide-react';
 import { Button } from '../../components/Button';
 import {
   recordLetterReadEvent,
@@ -8,21 +8,38 @@ import {
   type ResolvedDeliveryPayload,
 } from '../../services/deliveryService';
 import { EnvelopePreview } from '../envelope/EnvelopePreview';
+import { VillageErrorBoundary } from '../village/VillageErrorBoundary';
+import { EnvelopeOpeningSequence } from './EnvelopeOpeningSequence';
+import { LetterReader } from './LetterReader';
 
-/**
- * Phase 2 Recipient Arrival & Reading View (no account required).
- * Phase 3 adds the vibrant interactive pixel-art village & wax-seal opening animation
- * directly in front of this reliable reading experience.
- */
+// STRICT ISOLATION: Phaser 3 is ONLY downloaded if the recipient chooses to visit the village.
+const LazyVillageExperience = lazy(() => import('../village/VillageExperience'));
+
+type RecipientStage = 'arrival' | 'village' | 'opening' | 'reading';
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduced(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return reduced;
+}
+
 export function RecipientLetterPage() {
   const { token } = useParams<{ token: string }>();
+  const reducedMotion = usePrefersReducedMotion();
 
   const [loading, setLoading] = useState(true);
   const [payload, setPayload] = useState<ResolvedDeliveryPayload | null>(null);
-  const [opened, setOpened] = useState(false);
+  const [stage, setStage] = useState<RecipientStage>('arrival');
+  const [villageFailed, setVillageFailed] = useState(false);
 
   useEffect(() => {
-    // Defense-in-depth: prevent indexing of private recipient pages
     const meta = document.createElement('meta');
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
@@ -55,31 +72,21 @@ export function RecipientLetterPage() {
     };
   }, [token]);
 
-  async function handleOpenLetter() {
-    setOpened(true);
+  const enterOpening = useCallback(() => {
+    setStage('opening');
+  }, []);
+
+  const enterReading = useCallback(() => {
+    setStage('reading');
     if (token) {
       void recordLetterReadEvent(token);
     }
-  }
+  }, [token]);
 
-  async function handleDownloadPage(url: string, pageOrder: number) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Download failed');
-      const blob = await response.blob();
-      const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/png' ? 'png' : 'webp';
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = `letter-page-${pageOrder + 1}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    } catch {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-  }
+  const handleVillageFallback = useCallback(() => {
+    setVillageFailed(true);
+    setStage('opening');
+  }, []);
 
   if (loading) {
     return (
@@ -106,100 +113,96 @@ export function RecipientLetterPage() {
     );
   }
 
-  if (!opened) {
+  const envelopeConfig = {
+    envelopeTheme: payload.envelope.envelopeTheme,
+    stampTheme: payload.envelope.stampTheme,
+    sealTheme: payload.envelope.sealTheme,
+    senderDisplayName: payload.envelope.senderDisplayName,
+    recipientDisplayName: payload.envelope.recipientDisplayName,
+    displayDate: payload.envelope.displayDate,
+  };
+
+  if (stage === 'village' && !villageFailed) {
     return (
-      <div className="mx-auto max-w-lg py-6 sm:py-12 space-y-6">
-        <div className="text-center">
-          <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
-            You have mail
-          </p>
-          <h1 className="mt-2 text-3xl font-medium text-[#fbf4e4]">
-            {payload.envelope.recipientDisplayName
-              ? `A letter for ${payload.envelope.recipientDisplayName}`
-              : 'A handwritten letter awaits you'}
-          </h1>
-          {payload.envelope.senderDisplayName && (
-            <p className="mt-1 text-sm text-[#d6cbb3]">
-              Sent by {payload.envelope.senderDisplayName}
-            </p>
-          )}
-        </div>
-
-        <EnvelopePreview
-          envelope={{
-            envelopeTheme: payload.envelope.envelopeTheme,
-            stampTheme: payload.envelope.stampTheme,
-            sealTheme: payload.envelope.sealTheme,
-            senderDisplayName: payload.envelope.senderDisplayName,
-            recipientDisplayName: payload.envelope.recipientDisplayName,
-            displayDate: payload.envelope.displayDate,
-          }}
-          messageNote={payload.envelope.messageNote}
-        />
-
-        <div className="text-center space-y-2.5">
-          <Button size="lg" className="w-full sm:w-auto px-8" onClick={() => void handleOpenLetter()}>
-            <MailOpen className="h-4 w-4" aria-hidden="true" />
-            <span>Open letter directly</span>
-          </Button>
-          <p className="text-xs text-[#d6cbb3]">
-            Interactive pixel-art post office village arrives in Phase 3.
-          </p>
-        </div>
-      </div>
+      <VillageErrorBoundary onFallback={handleVillageFallback}>
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-md py-20 text-center space-y-4">
+              <p className="text-sm text-[#d6cbb3]">Opening the little village post office…</p>
+              <Button variant="secondary" size="sm" onClick={enterOpening}>
+                Open letter directly
+              </Button>
+            </div>
+          }
+        >
+          <LazyVillageExperience
+            senderName={payload.envelope.senderDisplayName}
+            recipientName={payload.envelope.recipientDisplayName}
+            onOpenEnvelope={enterOpening}
+            onFallback={handleVillageFallback}
+          />
+        </Suspense>
+      </VillageErrorBoundary>
     );
   }
 
+  if (stage === 'opening') {
+    return (
+      <EnvelopeOpeningSequence
+        envelope={envelopeConfig}
+        messageNote={payload.envelope.messageNote}
+        reducedMotion={reducedMotion}
+        onComplete={enterReading}
+      />
+    );
+  }
+
+  if (stage === 'reading') {
+    return <LetterReader payload={payload} onFoldBack={() => setStage('arrival')} />;
+  }
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-medium text-[#fbf4e4]">
-            {payload.letter.title || 'Handwritten letter'}
-          </h1>
-          {payload.envelope.senderDisplayName && (
-            <p className="text-xs font-mono-meta text-[#e5c378]">
-              From {payload.envelope.senderDisplayName}
-            </p>
-          )}
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => setOpened(false)}>
-          Fold back into envelope
+    <div className="mx-auto max-w-lg py-6 sm:py-12 space-y-6">
+      <div className="text-center">
+        <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
+          You have mail
+        </p>
+        <h1 className="mt-2 text-3xl font-medium text-[#fbf4e4]">
+          {payload.envelope.recipientDisplayName
+            ? `A letter for ${payload.envelope.recipientDisplayName}`
+            : 'A handwritten letter awaits you'}
+        </h1>
+        {payload.envelope.senderDisplayName && (
+          <p className="mt-1 text-sm text-[#d6cbb3]">
+            Sent by {payload.envelope.senderDisplayName}
+          </p>
+        )}
+      </div>
+
+      <EnvelopePreview envelope={envelopeConfig} messageNote={payload.envelope.messageNote} />
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        {!reducedMotion && !villageFailed && (
+          <Button size="lg" onClick={() => setStage('village')}>
+            <Compass className="h-4 w-4" aria-hidden="true" />
+            <span>Visit the Post Office</span>
+          </Button>
+        )}
+        <Button
+          size="lg"
+          variant={reducedMotion || villageFailed ? 'primary' : 'secondary'}
+          onClick={enterOpening}
+        >
+          <MailOpen className="h-4 w-4" aria-hidden="true" />
+          <span>Open letter directly</span>
         </Button>
       </div>
 
-      {payload.envelope.messageNote && (
-        <p className="paper-card rounded-[10px] px-4 py-3 text-sm italic text-[#5c4e3c]">
-          “{payload.envelope.messageNote}”
-        </p>
-      )}
-
-      <div className="space-y-6">
-        {payload.letter.pages.map((page) => (
-          <figure key={page.order} className="paper-surface rounded-[10px] p-3 sm:p-5 space-y-3">
-            <img
-              src={page.url}
-              alt={`Handwritten letter page ${page.order + 1}`}
-              className="mx-auto block h-auto w-full rounded-[2px] shadow-sm"
-            />
-            <figcaption className="flex items-center justify-between font-mono-meta text-xs text-[#5c4e3c]">
-              <span>
-                Page {page.order + 1} of {payload.letter.pageCount}
-              </span>
-              {payload.letter.allowDownload && (
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadPage(page.url, page.order)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 text-[#1b4b84] hover:underline cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Download</span>
-                </button>
-              )}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
+      <p className="text-center text-xs text-[#d6cbb3]">
+        {reducedMotion
+          ? 'Reduced motion is enabled — opening directly with a calm reveal.'
+          : 'Take a short 20-second stroll to the crimson mailbox, or open your letter right away.'}
+      </p>
     </div>
   );
 }
