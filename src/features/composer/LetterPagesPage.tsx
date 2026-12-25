@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatLetterTitle, type LetterSummary } from '../../domain/letter';
 import {
@@ -37,6 +38,8 @@ export function LetterPagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [replacingPageId, setReplacingPageId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ pageId: string; displayIndex: number } | null>(null);
+  const [deletingPage, setDeletingPage] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -203,18 +206,21 @@ export function LetterPagesPage() {
     }
   }
 
-  async function handleDeletePage(pageId: string, displayIndex: number) {
-    if (!id) return;
-    if (!window.confirm(`Remove Page ${displayIndex + 1} from this letter?`)) return;
+  async function executeDeletePage() {
+    if (!id || !pendingDelete) return;
+    setDeletingPage(true);
     try {
-      await getLetterRepository().deletePage(id, pageId);
+      await getLetterRepository().deletePage(id, pendingDelete.pageId);
       setPages((prev) =>
         prev
-          .filter((p) => p.id !== pageId)
+          .filter((p) => p.id !== pendingDelete.pageId)
           .map((p, idx) => ({ ...p, pageOrder: idx })),
       );
+      setPendingDelete(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not remove page.');
+    } finally {
+      setDeletingPage(false);
     }
   }
 
@@ -429,7 +435,7 @@ export function LetterPagesPage() {
                       variant="ghost"
                       size="sm"
                       aria-label={`Remove Page ${index + 1}`}
-                      onClick={() => void handleDeletePage(page.id, index)}
+                      onClick={() => setPendingDelete({ pageId: page.id, displayIndex: index })}
                     >
                       <Trash2 className="h-4 w-4 hover:text-[var(--color-danger)]" aria-hidden="true" />
                     </Button>
@@ -459,6 +465,16 @@ export function LetterPagesPage() {
           </Link>
         </div>
       )}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={pendingDelete ? `Remove Page ${pendingDelete.displayIndex + 1}?` : 'Remove page?'}
+        description="This removes the page from your letter draft. Remaining pages will renumber automatically."
+        confirmLabel="Remove page"
+        danger
+        busy={deletingPage}
+        onConfirm={() => void executeDeletePage()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

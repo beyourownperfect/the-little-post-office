@@ -1,109 +1,79 @@
 import { Link } from 'react-router-dom';
-import { Feather, Heart, Lock, MailOpen } from 'lucide-react';
+import { Archive, Feather, Lock, MailOpen } from 'lucide-react';
+import { AtmosphereMat } from '../../components/AtmosphereMat';
 import { useAuth } from '../auth/AuthContext';
+import { SampleParcelDemo } from '../desk-opening/SampleParcelDemo';
 
 export function HomePage() {
   const { user } = useAuth();
 
   return (
-    <div className="space-y-12 py-4 sm:py-10">
-      <section className="mx-auto max-w-3xl text-center">
-        {/* Vintage postmark emblem */}
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#c49a48]/55 bg-[#0c251d]/70 px-4 py-1.5 font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
-          <span>Par Avion</span>
+    <div className="relative space-y-12 py-4 sm:py-8">
+      <AtmosphereMat atmosphere="winter_hearth" className="!fixed inset-0 z-0" />
+
+      <section className="relative z-10 mx-auto max-w-3xl text-center">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-[#c89a3f]/55 bg-[#0e261d]/75 px-3 sm:px-4 py-1.5 font-mono-meta text-[10px] sm:text-xs uppercase tracking-[0.12em] sm:tracking-[0.18em] text-[#e5c378] whitespace-nowrap">
+          <span>Open Post Office</span>
           <span aria-hidden="true">·</span>
-          <span>Personal Correspondence</span>
+          <span>Handwritten &amp; Private</span>
         </div>
 
-        <h1 className="mt-5 text-4xl sm:text-5xl font-medium leading-[1.12] text-[#fbf4e4]">
+        <h1 className="mt-5 text-4xl sm:text-5xl font-medium leading-[1.12] text-[#fbf3e2]">
           Some things are still worth writing down.
         </h1>
-        <p className="mx-auto mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-[#dfd5be]">
-          Write your letter on real paper, photograph the pages, gently restore the paper without touching a single stroke of your handwriting, and keep it ready to seal and send.
+        <p className="mx-auto mt-5 max-w-xl text-base sm:text-lg leading-relaxed text-[#dfd6c1]">
+          Turn real handwritten pages into a tactile wax-sealed parcel. Lock it with a brass dial clue you whisper over WhatsApp, tuck a dried orange slice inside, and treasure every letter forever.
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
           <Link
             to={user ? '/letters/new' : '/sign-in'}
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c49a48]/60 bg-[#8e1b22] px-7 py-3 text-base font-medium text-[#fff7eb] shadow-md hover:bg-[#6f1218] transition-colors"
+            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c89a3f]/65 bg-[#961e26] px-7 py-3 text-base font-medium text-[#fff7eb] shadow-md hover:bg-[#75151c] transition-colors"
           >
             <Feather className="h-4 w-4" aria-hidden="true" />
             <span>Write a letter</span>
           </Link>
           <Link
-            to={user ? '/letters' : '/sign-in'}
-            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c49a48]/70 bg-[#fbf4e4] px-6 py-3 text-base font-medium text-[#1c1b18] shadow-md hover:bg-[#eedfbe] transition-colors"
+            to="/box"
+            className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-[10px] border border-[#c89a3f]/75 bg-[#fbf3e2] px-6 py-3 text-base font-medium text-[#1c1b18] shadow-md hover:bg-[#eedfbe] transition-colors"
           >
-            <MailOpen className="h-4 w-4 text-[#8e1b22]" aria-hidden="true" />
-            <span>My letters</span>
+            <Archive className="h-4 w-4 text-[#961e26]" aria-hidden="true" />
+            <span>Keepsake Box</span>
           </Link>
         </div>
 
-        {/* Decorative vintage airmail envelope preview resting on the desk */}
-        <div className="mx-auto mt-10 max-w-md paper-surface rounded-[10px] overflow-hidden text-left">
-          <div className="airmail-stripe w-full" aria-hidden="true" />
-          <div className="p-4 sm:p-5">
-            <div className="brass-filigree-frame p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-mono-meta text-[11px] uppercase tracking-[0.16em] text-[#1b4b84] font-medium">
-                    By Air Mail · Private Keep
-                  </p>
-                  <p className="mt-1.5 font-serif-display text-xl font-medium text-[#1c1b18]">
-                    Written slowly, sealed with care.
-                  </p>
-                  <p className="mt-1 text-sm text-[#5c4e3c]">
-                    Ink on warm cotton rag vellum, framed in antique brass.
-                  </p>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="stamp-frame flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-[2px] font-mono-meta text-[11px] font-semibold"
-                >
-                  <Feather className="h-4 w-4" />
-                  <span className="mt-0.5">₹5</span>
-                </div>
-              </div>
-              <div className="mt-4 flex items-center justify-between border-t border-[#d8c299] pt-3">
-                <span className="font-mono-meta text-xs text-[#5c4e3c]">PAR AVION · DESK NO. 01</span>
-                <span className="inline-flex h-7 items-center rounded-full bg-[#8e1b22] border border-[#c0923e]/60 px-3 text-xs font-medium text-[#fff7eb] shadow-sm">
-                  Wax Sealed
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="airmail-stripe w-full" aria-hidden="true" />
-        </div>
+        {/* Live 3-second tactile sample parcel on the walnut/baize workbench */}
+        <SampleParcelDemo />
       </section>
 
-      <section className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
+      <section className="relative z-10 mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
         <div className="paper-card rounded-[12px] p-5">
-          <Heart className="h-5 w-5 text-[#8e1b22]" aria-hidden="true" />
+          <Lock className="h-5 w-5 text-[#961e26]" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
-            Your real handwriting
+            Brass puzzle locks
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
-            Never rewritten, corrected, or generated by AI. Every crop and vintage paper tone is reversible.
+            Share a 4-digit dial code, secret typewriter word, or mended seal puzzle over WhatsApp alongside your private link.
           </p>
         </div>
 
         <div className="paper-card rounded-[12px] p-5">
-          <Lock className="h-5 w-5 text-[#1b4f9a]" aria-hidden="true" />
+          <MailOpen className="h-5 w-5 text-[#1e3e6e]" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
-            Private by design
+            Original handwriting
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
-            No feeds, likes, or public profiles. Photo location metadata is stripped automatically when preparing pages.
+            Never rewritten or generated by AI. Every crop and vintage paper tone is reversible, and photo GPS data is stripped.
           </p>
         </div>
 
         <div className="paper-card rounded-[12px] p-5">
-          <MailOpen className="h-5 w-5 text-[#9a722a]" aria-hidden="true" />
+          <Archive className="h-5 w-5 text-[#9a722a]" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-medium text-[#1c1b18]">
-            Built for quiet delight
+            Built to be kept
           </h2>
           <p className="mt-1.5 text-sm leading-relaxed text-[#5c4e3c]">
-            Coming next: vintage envelopes, stamps, wax seals, private links, and a vibrant pixel-art village post office.
+            Save letters to your Keepsake Box with zero login, or export a self-contained offline archival copy to keep forever.
           </p>
         </div>
       </section>

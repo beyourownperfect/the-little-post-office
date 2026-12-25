@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Assemble with Care Redesign — Tactile Workbench, Puzzle Locks & Keepsake Box (2026-12-25)
+#### Changed
+- Retired Phaser 3 and the legacy pixel-art village (`src/features/village/`, `EnvelopeOpeningSequence.tsx`), removing ~1.5 MB from optional chunks and keeping the PWA precache fast (`814.68 KiB` with zero chunk warnings).
+- Refreshed the visual system to a warm walnut & sewn evergreen pine baize workbench (`src/styles/tokens.css`, `src/styles/index.css`) with subtle winter-hearth atmosphere (`AtmosphereMat.tsx` Canvas2D snow/rain/dust respecting `prefers-reduced-motion`).
+- Opened sender sign-ups (`shouldCreateUser: true` in `authService.ts`, updated `SignInPage.tsx` copy) so anyone can create an account to write and keep private letters — still zero social features, feeds, or ads.
+- Upgraded `MyLettersPage.tsx` into a 3-compartment walnut drawer (*On the Desk*, *In Transit*, *Keepsakes*) and replaced browser `window.confirm` dialogs in `MyLettersPage.tsx`, `LetterDetailsPage.tsx`, and `LetterPagesPage.tsx` with a warm vellum `<ConfirmDialog />`.
+- Upgraded `EnvelopePackagingPage.tsx` and `SendLetterPage.tsx` with atmosphere mood, tucked botanical keepsake, optional P.S. note, optional puzzle lock setup, Evening Post scheduling (`scheduledDeliveryAt`), mindful sealing ritual, and separate WhatsApp whisper clue/code sharing.
+- Updated `HomePage.tsx` with a live zero-sign-in `SampleParcelDemo` (break wax seal, pull letter, fluttering dried orange keepsake).
+- Renamed seal display labels (`Emerald Leaf` → `Pine Leaf`, `Oxblood Quill` → `Cranberry Quill`).
+
+#### Added
+- Procedural Web Audio foley engine (`src/domain/foley.ts`) **on by default** after first user gesture, with a persistent mute toggle (`lpo:foley_muted`) in `AppShell`.
+- Tactile *Assemble with Care*–inspired puzzle locks (`src/features/puzzle-lock/`): `BrassDialLock` (4-digit tumbler dial), `TypewriterWordLock` (secret word cipher), and `MendedSealPuzzle` (6-piece wax medallion), backed by salted PBKDF2-SHA256 (`100_000` iterations) hashing, constant-time checks, and escalating cooldowns (`5` wrong → `60s`, `10` → `300s`).
+- Tabletop opening workbench (`src/features/desk-opening/LetterOpeningWorkbench.tsx`) with brass letter opener slit, keepsake tweezers lift, drag-to-pull letter, and `InTransitCubby.tsx` for scheduled Evening Post arrivals.
+- 6 inline SVG botanical keepsake emblems (`src/components/KeepsakeEmblem.tsx`).
+- Upgraded `LetterReader.tsx` with a draggable optical `2×` brass magnifying loupe, `scroll`/`stack` view toggle, P.S. slip, Keepsake Box save button, and offline self-contained archival `.html` backup export (`src/domain/keepsakeExport.ts`).
+- Zero-account Keepsake Box (`/box`, `src/features/keepsakes/KeepsakeBoxPage.tsx` & `src/services/keepsakeService.ts`) backed by IndexedDB with optional Supabase `saved_keepsakes` sync when signed in.
+- Supabase migration `supabase/migrations/20261225000001_locks_keepsakes_mood.sql` and Edge Functions update (`unlock-delivery` v1, `resolve-delivery` v3, `manage-delivery-link` v3), keeping zero leaked image URLs/titles/notes when locked or in transit.
+- Added `src/domain/__tests__/lock.test.ts` and updated `RecipientExperience.test.tsx` and `EnvelopePreview.test.tsx` (11/11 test files, 37/37 tests).
+
 ### Phase 3 — Vibrant Interactive Pixel-Art Village & Letter Reader (2026-12-24)
 #### Added
 - Installed `phaser` strictly isolated inside `src/features/village/` and lazy-loaded via `React.lazy()` so sender studio and direct-open recipients never download it (`VillageExperience-*.js` excluded from initial PWA precache; precache stays at `741.13 KiB`).

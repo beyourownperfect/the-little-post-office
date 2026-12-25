@@ -2,18 +2,18 @@
 
 > *A digital home for handwritten letters.*
 
-**The Little Post Office** is a personal, mobile-first Progressive Web App (PWA) for turning photographs of real handwritten letters into warm, vintage digital correspondence — packaged in a digital envelope and delivered through a private link with an optional cozy pixel-art village experience.
+**The Little Post Office** is a personal, mobile-first Progressive Web App (PWA) for turning photographs of real handwritten letters into warm, tactile digital correspondence — packaged in a digital envelope on a walnut-and-baize workbench, optionally protected by a brass/paper puzzle lock, and saved forever in a Keepsake Box or offline `.html` archive.
 
-> **Status:** Phase 3 Complete (Vibrant Interactive Pixel-Art Village, Wax-Seal Opening & Zoomable Letter Reader)  
-> Next: Phase 4 (Connect Supabase Cloud, final polish & production deployment). See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) and [PHASE_2_DEPLOYMENT.md](./PHASE_2_DEPLOYMENT.md).
+> **Status:** *Assemble with Care* Tactile Workbench Redesign Complete — live at [beyourownperfect.github.io/the-little-post-office](https://beyourownperfect.github.io/the-little-post-office/) (Supabase Cloud + Edge Functions + GitHub Pages). See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md).
 
 ## Core Philosophy
 
 - **Preserve the original handwriting:** Words are written on real paper by the sender. The app never rewrites, corrects, regenerates, or alters handwritten content with AI.
 - **Non-destructive processing:** Originals stay intact and untouched; vintage paper treatments and perspective corrections are configurable and reversible.
 - **Convenience over complexity:** Senders can create and share a letter in minutes. Recipients need **no account** and **no app install**.
-- **Magic over steps:** The 16-bit pixel-art village takes 15–30 seconds and always offers an immediate **Open letter directly** bypass.
-- **Personal, not social:** No profiles, followers, likes, public feeds, or analytics on letter content.
+- **Magic over steps:** Tactile *Assemble with Care*–inspired puzzle locks (brass dial, typewriter word cipher, mended seal), letter-opener seam slit, tweezers keepsake lift, Web Audio foley (on by default with mute toggle), and a `2×` brass magnifying loupe — always with accessible tap/keyboard fallbacks.
+- **Keep forever, privately:** Zero-account **Keepsake Box** (`/box`) plus self-contained offline archival `.html` backup export.
+- **Personal, not social:** Anyone can sign up with passwordless email OTP to write privately; zero profiles, followers, likes, public feeds, or analytics on letter content.
 
 ## Documentation Index
 
@@ -37,11 +37,11 @@
 
 - **Frontend:** React 19, TypeScript (strict), Vite, Tailwind CSS, React Router, Framer Motion, Lucide Icons, Zod
 - **Image Processing:** Local client-side Canvas 2D + pure-TS projective homography + progressive edge detection (no external AI APIs; original preserved)
-- **Interactive Village:** Lazy-loaded Phaser 3 scene with original pixel-art assets and full keyboard/touch/reduced-motion/fallback support
+- **Interactive Experience:** Tactile React/SVG/Canvas2D workbench (`src/features/puzzle-lock/`, `src/features/desk-opening/`), procedural Web Audio foley (`src/domain/foley.ts`), and ambient `AtmosphereMat`. (Phaser 3 and the legacy pixel-art village are permanently retired.)
 - **PWA:** `vite-plugin-pwa` (Workbox) + IndexedDB (`idb-keyval`) for offline unsent drafts
 - **Backend:** Supabase (PostgreSQL + RLS, Auth, private Storage, Edge Functions)
 - **Testing:** Vitest, Testing Library, Playwright
-- **Hosting:** Cloudflare Pages or Vercel (TBD — see [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md))
+- **Hosting:** GitHub Pages (`.github/workflows/deploy-pages.yml`) + Supabase Cloud (PostgreSQL, Auth, private Storage, Edge Functions)
 
 ## Local Environment (Observed)
 

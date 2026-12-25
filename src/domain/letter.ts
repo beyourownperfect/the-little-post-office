@@ -46,6 +46,7 @@ export interface LetterSummary {
   sentAt: string | null;
   openedAt: string | null;
   revokedAt: string | null;
+  scheduledDeliveryAt: string | null;
 }
 
 export interface LetterEvent {

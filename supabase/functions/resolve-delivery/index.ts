@@ -1,12 +1,14 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { corsHeaders, isValidToken, jsonResponse, sha256Hex } from '../_shared/crypto.ts';
 
-const SIGNED_URL_TTL_SECONDS = 1800; // 30 minutes
+const SIGNED_URL_TTL_SECONDS = 1800;
 const OPEN_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
 
 /**
  * Unauthenticated recipient resolver.
- * Never exposes original_image_path, internal bucket paths, or enumeration differences.
+ * - If scheduled_delivery_at is in the future -> returns { state: 'in_transit', unlocksAt, envelope } (NO images).
+ * - If locked with dial_code/word_cipher -> returns { state: 'locked', lockType, lockHint, envelope } (NO images, NO note, NO title).
+ * - Otherwise -> returns { state: 'ready', envelope, letter (with 30-min signed processed image URLs) }.
  */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -38,7 +40,7 @@ Deno.serve(async (req) => {
 
   const { data: link } = await admin
     .from('delivery_links')
-    .select('id, letter_id, expires_at, revoked_at, last_accessed_at')
+    .select('id, letter_id, lock_type, lock_hint, locked_until, expires_at, revoked_at, last_accessed_at')
     .eq('secure_token_hash', tokenHash)
     .maybeSingle();
 
@@ -51,7 +53,7 @@ Deno.serve(async (req) => {
 
   const { data: letter } = await admin
     .from('letters')
-    .select('id, title, message_note, status, allow_download, opened_at, revoked_at')
+    .select('id, title, message_note, status, allow_download, opened_at, revoked_at, scheduled_delivery_at')
     .eq('id', link.letter_id)
     .maybeSingle();
 
@@ -61,10 +63,49 @@ Deno.serve(async (req) => {
 
   const { data: envelope } = await admin
     .from('envelopes')
-    .select('envelope_theme, stamp_theme, seal_theme, sender_display_name, recipient_display_name, display_date')
+    .select(
+      'envelope_theme, stamp_theme, seal_theme, atmosphere, keepsake, ps_note, sender_display_name, recipient_display_name, display_date',
+    )
     .eq('letter_id', letter.id)
     .maybeSingle();
 
+  const publicEnvelope = {
+    envelopeTheme: envelope?.envelope_theme ?? 'par_avion_airmail',
+    stampTheme: envelope?.stamp_theme ?? 'post_quill',
+    sealTheme: envelope?.seal_theme ?? 'oxblood_quill',
+    atmosphere: envelope?.atmosphere ?? 'winter_hearth',
+    keepsake: envelope?.keepsake ?? 'dried_orange',
+    psNote: null as string | null,
+    senderDisplayName: envelope?.sender_display_name ?? '',
+    recipientDisplayName: envelope?.recipient_display_name ?? '',
+    displayDate: envelope?.display_date ?? null,
+    messageNote: null as string | null,
+  };
+
+  // Gate 1: Scheduled "Evening Post" delivery
+  if (letter.scheduled_delivery_at && new Date(letter.scheduled_delivery_at).getTime() > Date.now()) {
+    return jsonResponse({
+      state: 'in_transit',
+      unlocksAt: letter.scheduled_delivery_at,
+      envelope: publicEnvelope,
+    });
+  }
+
+  // Gate 2: Server-verified puzzle lock (dial_code / word_cipher)
+  const lockType = link.lock_type ?? 'none';
+  if (lockType === 'dial_code' || lockType === 'word_cipher') {
+    const lockedUntilMs = link.locked_until ? new Date(link.locked_until).getTime() : 0;
+    const retryAfterSeconds = lockedUntilMs > Date.now() ? Math.ceil((lockedUntilMs - Date.now()) / 1000) : 0;
+    return jsonResponse({
+      state: 'locked',
+      lockType,
+      lockHint: link.lock_hint ?? '',
+      retryAfterSeconds,
+      envelope: publicEnvelope,
+    });
+  }
+
+  // Gate 3: Ready (none or client-side seal_jigsaw)
   const { data: pages } = await admin
     .from('letter_pages')
     .select('page_order, processed_image_path, image_metadata')
@@ -88,14 +129,12 @@ Deno.serve(async (req) => {
 
   const now = new Date().toISOString();
   await admin.from('delivery_links').update({ last_accessed_at: now }).eq('id', link.id);
-
   if (letter.status === 'sent') {
     await admin
       .from('letters')
       .update({ status: 'opened', opened_at: letter.opened_at ?? now })
       .eq('id', letter.id);
   }
-
   const shouldLogOpen =
     !link.last_accessed_at ||
     Date.now() - new Date(link.last_accessed_at).getTime() > OPEN_DEDUPE_WINDOW_MS;
@@ -104,13 +143,11 @@ Deno.serve(async (req) => {
   }
 
   return jsonResponse({
+    state: 'ready',
+    lockType,
     envelope: {
-      envelopeTheme: envelope?.envelope_theme ?? 'par_avion_airmail',
-      stampTheme: envelope?.stamp_theme ?? 'post_quill',
-      sealTheme: envelope?.seal_theme ?? 'oxblood_quill',
-      senderDisplayName: envelope?.sender_display_name ?? '',
-      recipientDisplayName: envelope?.recipient_display_name ?? '',
-      displayDate: envelope?.display_date ?? null,
+      ...publicEnvelope,
+      psNote: envelope?.ps_note ?? null,
       messageNote: letter.message_note ?? null,
     },
     letter: {

@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { buildShareUrl } from '../../domain/delivery';
 import { createDefaultEnvelopeConfig, type EnvelopeConfig } from '../../domain/envelope';
@@ -54,6 +55,7 @@ export function LetterDetailsPage() {
   const [events, setEvents] = useState<LetterEvent[]>([]);
   const [envelope, setEnvelope] = useState<EnvelopeConfig>(() => createDefaultEnvelopeConfig());
   const [activeToken, setActiveToken] = useState<string | null>(null);
+  const [confirmKind, setConfirmKind] = useState<'rotate' | 'revoke' | 'delete' | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!id) return;
@@ -94,18 +96,13 @@ export function LetterDetailsPage() {
     }
   }
 
-  async function handleRotateLink() {
+  async function executeRotateLink() {
     if (!id) return;
-    if (
-      activeToken &&
-      !window.confirm('Issue a new share link? The previous link will stop working immediately.')
-    ) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
       await issueDeliveryLink(id);
+      setConfirmKind(null);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not issue new link.');
@@ -114,15 +111,13 @@ export function LetterDetailsPage() {
     }
   }
 
-  async function handleRevoke() {
+  async function executeRevoke() {
     if (!id) return;
-    if (!window.confirm('Revoke access to this letter? Recipients will no longer be able to open it.')) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
       await revokeDeliveryLink(id);
+      setConfirmKind(null);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not revoke access.');
@@ -131,11 +126,8 @@ export function LetterDetailsPage() {
     }
   }
 
-  async function handleDelete() {
+  async function executeDelete() {
     if (!letter) return;
-    if (!window.confirm(`Permanently delete "${formatLetterTitle(letter)}" and all its photographs?`)) {
-      return;
-    }
     setBusy(true);
     try {
       await deleteLocalEnvelopeAndLinks(letter.id);
@@ -242,11 +234,11 @@ export function LetterDetailsPage() {
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     <span>Preview</span>
                   </Link>
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleRotateLink()}>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setConfirmKind('rotate')}>
                     <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     <span>New link</span>
                   </Button>
-                  <Button variant="danger" size="sm" disabled={busy} onClick={() => void handleRevoke()}>
+                  <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirmKind('revoke')}>
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     <span>Revoke</span>
                   </Button>
@@ -262,7 +254,7 @@ export function LetterDetailsPage() {
                     ? 'Access to the previous link was revoked. You can issue a fresh link anytime.'
                     : 'This letter has not been shared yet.'}
                 </p>
-                <Button disabled={busy || letter.pageCount < 1} onClick={() => void handleRotateLink()}>
+                <Button disabled={busy || letter.pageCount < 1} onClick={() => void executeRotateLink()}>
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   <span>{letter.status === 'revoked' ? 'Issue new share link' : 'Create share link'}</span>
                 </Button>
@@ -295,13 +287,42 @@ export function LetterDetailsPage() {
           </section>
 
           <div className="pt-1">
-            <Button variant="danger" size="sm" disabled={busy} onClick={() => void handleDelete()}>
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirmKind('delete')}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               <span>Delete letter &amp; photographs</span>
             </Button>
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmKind === 'rotate'}
+        title="Issue a new share link?"
+        description="The previous share link will stop working immediately. Any puzzle lock can be re-configured from Edit Envelope."
+        confirmLabel="Issue new link"
+        danger={false}
+        busy={busy}
+        onConfirm={() => void executeRotateLink()}
+        onCancel={() => setConfirmKind(null)}
+      />
+      <ConfirmDialog
+        open={confirmKind === 'revoke'}
+        title="Revoke access to this letter?"
+        description="Recipients will no longer be able to open the link online. You can always issue a fresh link later."
+        confirmLabel="Revoke access"
+        busy={busy}
+        onConfirm={() => void executeRevoke()}
+        onCancel={() => setConfirmKind(null)}
+      />
+      <ConfirmDialog
+        open={confirmKind === 'delete'}
+        title={`Delete “${formatLetterTitle(letter)}”?`}
+        description="This permanently removes the letter, its envelope, delivery link, and all uploaded photographs."
+        confirmLabel="Delete permanently"
+        busy={busy}
+        onConfirm={() => void executeDelete()}
+        onCancel={() => setConfirmKind(null)}
+      />
     </div>
   );
 }

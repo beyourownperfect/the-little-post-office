@@ -77,7 +77,7 @@ export function SignInPage() {
           <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
             {isLocalMode
               ? 'Enter your email to open your private local desk on this device.'
-              : 'Passwordless, invite-only access. We will send a one-time link to your email.'}
+              : 'Passwordless access for everyone. Enter your email to open or create your private letter desk.'}
           </p>
         </div>
 

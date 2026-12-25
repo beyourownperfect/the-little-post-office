@@ -6,7 +6,7 @@ Guidance for any AI coding agent or contributor working on **The Little Post Off
 
 1. **Never alter handwriting:** Never add AI rewriting, grammar checking, OCR re-typesetting, or synthetic handwriting replacement. Keep original photographs untouched and make all paper processing non-destructive and reversible.
 2. **No social features or bloat:** No feeds, likes, followers, public profiles, ads, or analytics on letter contents.
-3. **Recipient friction = zero:** Recipients must open and read letters with no account and no install. The pixel-art village must stay short (15–30s), optional (**Open letter directly** always visible), reduced-motion aware, and completely decoupled from the reader.
+3. **Recipient friction = respectful & tactile:** Recipients open letters with no account and no install. The *Assemble with Care*–inspired puzzle locks, letter-opener seam slit, keepsake tweezers, and brass magnifying loupe always provide accessible tap/keyboard fallbacks. Phaser & the legacy pixel village are permanently retired.
 4. **No fake functionality:** Never ship placeholder buttons, simulated postal pickups, or claim features work without testing them.
 5. **Security first:** Never expose `SUPABASE_SERVICE_ROLE_KEY` to client code, never make storage buckets public, never add `anon` table `SELECT` policies, never store raw delivery tokens in the DB, never cache signed letter URLs in the service worker, and never allow SVG uploads.
 
@@ -18,7 +18,7 @@ Guidance for any AI coding agent or contributor working on **The Little Post Off
   - External I/O (Supabase, IndexedDB, Storage) → `src/services/`.
   - UI features → `src/features/<feature>/`.
   - Shared presentational primitives → `src/components/`.
-  - Phaser game code lives strictly inside `src/features/village/` and must be dynamically imported.
+  - Tactile puzzle locks, tabletop opening tool tray, and sample parcel live inside `src/features/puzzle-lock/` and `src/features/desk-opening/`.
 - **Minimal dependencies:** Justify every new package by bundle size, maintenance, and mobile impact before installing. Prefer native browser APIs (Canvas, Web Crypto, `navigator.share`, `createImageBitmap`) when sufficient.
 - **Mobile-first & accessible:** Design at `360px` width first, use `dvh` for viewport heights, keep touch targets `>= 44×44px`, honor `prefers-reduced-motion`, test keyboard navigation and focus states.
 - **Design restraint:** Follow [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md). Keep interfaces warm, calm, nostalgic, and uncluttered. Never substitute decorative handwriting fonts for actual handwritten images.

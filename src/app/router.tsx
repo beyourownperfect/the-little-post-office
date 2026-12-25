@@ -8,6 +8,7 @@ import { SendLetterPage } from '../features/composer/SendLetterPage';
 import { EnvelopePackagingPage } from '../features/envelope/EnvelopePackagingPage';
 import { HomePage } from '../features/home/HomePage';
 import { ProcessPageEditor } from '../features/image-processor/ProcessPageEditor';
+import { KeepsakeBoxPage } from '../features/keepsakes/KeepsakeBoxPage';
 import { LetterDetailsPage } from '../features/letters/LetterDetailsPage';
 import { MyLettersPage } from '../features/letters/MyLettersPage';
 import { RecipientLetterPage } from '../features/recipient/RecipientLetterPage';
@@ -38,26 +39,27 @@ export function AppRouter() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
-        {/* Recipient route: zero account required, minimal distraction-free frame */}
+        {/* Recipient route: zero account required, full tabletop atmosphere */}
         <Route
           path="/l/:token"
           element={
             <div className="min-h-dvh flex flex-col">
               <div className="airmail-stripe w-full shrink-0" aria-hidden="true" />
-              <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+              <main className="flex-1 w-full">
                 <RecipientLetterPage />
               </main>
             </div>
           }
         />
 
-        {/* Sender Studio routes */}
+        {/* Sender Studio & Public Keepsake Box routes */}
         <Route
           path="*"
           element={
             <AppShell>
               <Routes>
                 <Route path="/" element={<HomePage />} />
+                <Route path="/box" element={<KeepsakeBoxPage />} />
                 <Route path="/sign-in" element={<SignInPage />} />
                 <Route
                   path="/letters"

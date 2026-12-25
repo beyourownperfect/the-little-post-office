@@ -1,7 +1,7 @@
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
 
 export const corsHeaders: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') ?? '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
@@ -99,4 +99,54 @@ export async function decryptToken(
     base64ToBytes(ciphertext),
   );
   return new TextDecoder().decode(decrypted);
+}
+
+export function normalizeLockSecret(lockType: string, raw: string): string {
+  if (lockType === 'dial_code') return raw.replace(/\D/g, '').slice(0, 4);
+  if (lockType === 'word_cipher') return raw.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 10);
+  return '';
+}
+
+export async function deriveLockSecretHash(
+  normalizedSecret: string,
+  saltBase64?: string,
+): Promise<{ hash: string; salt: string }> {
+  const saltBytes = saltBase64
+    ? base64ToBytes(saltBase64)
+    : crypto.getRandomValues(new Uint8Array(16));
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(normalizedSecret),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes,
+      iterations: 100_000,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256,
+  );
+  return {
+    hash: bytesToBase64(new Uint8Array(bits)),
+    salt: bytesToBase64(saltBytes),
+  };
+}
+
+export async function verifyLockSecretHash(
+  normalizedSecret: string,
+  expectedHash: string,
+  saltBase64: string,
+): Promise<boolean> {
+  const { hash } = await deriveLockSecretHash(normalizedSecret, saltBase64);
+  if (hash.length !== expectedHash.length) return false;
+  let diff = 0;
+  for (let i = 0; i < hash.length; i++) {
+    diff |= hash.charCodeAt(i) ^ expectedHash.charCodeAt(i);
+  }
+  return diff === 0;
 }

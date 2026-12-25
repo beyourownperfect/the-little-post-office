@@ -2,20 +2,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   corsHeaders,
   decryptToken,
+  deriveLockSecretHash,
   encryptToken,
   generateToken,
   jsonResponse,
+  normalizeLockSecret,
   sha256Hex,
 } from '../_shared/crypto.ts';
 
-/**
- * Authenticated sender-only Edge Function for managing private share links.
- * Actions:
- *   - { action: "issue", letterId } -> revokes prior active link, generates new 256-bit token,
- *     stores SHA-256 hash + AES-256-GCM encrypted copy (never plaintext), sets status="sent".
- *   - { action: "get", letterId }   -> returns active link metadata + decrypted token for re-copy.
- *   - { action: "revoke", letterId } -> revokes active link and marks letter revoked.
- */
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -42,7 +36,14 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'unauthorized' }, 401);
   }
 
-  let body: { action?: string; letterId?: string };
+  let body: {
+    action?: string;
+    letterId?: string;
+    lockType?: string;
+    lockHint?: string;
+    lockSecret?: string;
+    scheduledDeliveryAt?: string | null;
+  };
   try {
     body = await req.json();
   } catch {
@@ -69,14 +70,14 @@ Deno.serve(async (req) => {
   if (action === 'get') {
     const { data: link } = await admin
       .from('delivery_links')
-      .select('id, encrypted_token, encrypted_token_iv, expires_at, revoked_at, last_accessed_at, created_at')
+      .select(
+        'id, encrypted_token, encrypted_token_iv, lock_type, lock_hint, expires_at, revoked_at, last_accessed_at, created_at',
+      )
       .eq('letter_id', letterId)
       .is('revoked_at', null)
       .maybeSingle();
 
-    if (!link) {
-      return jsonResponse({ link: null });
-    }
+    if (!link) return jsonResponse({ link: null });
 
     let token: string | null = null;
     if (link.encrypted_token && link.encrypted_token_iv && encryptionKey) {
@@ -87,6 +88,8 @@ Deno.serve(async (req) => {
       link: {
         id: link.id,
         token,
+        lockType: link.lock_type ?? 'none',
+        lockHint: link.lock_hint ?? '',
         expiresAt: link.expires_at,
         revokedAt: link.revoked_at,
         lastAccessedAt: link.last_accessed_at,
@@ -106,13 +109,31 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'add_at_least_one_page' }, 400);
     }
 
+    const allowedLocks = ['none', 'dial_code', 'word_cipher', 'seal_jigsaw'];
+    const lockType = allowedLocks.includes(body.lockType ?? '') ? body.lockType! : 'none';
+    const lockHint = typeof body.lockHint === 'string' ? body.lockHint.trim().slice(0, 140) : '';
+
+    let lockHash: string | null = null;
+    let lockSalt: string | null = null;
+    if (lockType === 'dial_code' || lockType === 'word_cipher') {
+      const normalized = normalizeLockSecret(lockType, body.lockSecret ?? '');
+      if (
+        (lockType === 'dial_code' && normalized.length !== 4) ||
+        (lockType === 'word_cipher' && (normalized.length < 3 || normalized.length > 10))
+      ) {
+        return jsonResponse({ error: 'invalid_lock_secret' }, 400);
+      }
+      const derived = await deriveLockSecretHash(normalized);
+      lockHash = derived.hash;
+      lockSalt = derived.salt;
+    }
+
     const token = generateToken();
     const tokenHash = await sha256Hex(token);
     const encrypted = encryptionKey
       ? await encryptToken(token, encryptionKey)
       : { ciphertext: null, iv: null };
 
-    // Revoke any previous active link first (satisfies partial unique index)
     await admin
       .from('delivery_links')
       .update({ revoked_at: now })
@@ -126,9 +147,15 @@ Deno.serve(async (req) => {
         secure_token_hash: tokenHash,
         encrypted_token: encrypted.ciphertext,
         encrypted_token_iv: encrypted.iv,
-        expires_at: null, // Keepsake link: never expires automatically
+        lock_type: lockType,
+        lock_hint: lockHint || null,
+        lock_secret_hash: lockHash,
+        lock_secret_salt: lockSalt,
+        failed_unlock_attempts: 0,
+        locked_until: null,
+        expires_at: null,
       })
-      .select('id, expires_at, revoked_at, last_accessed_at, created_at')
+      .select('id, lock_type, lock_hint, expires_at, revoked_at, last_accessed_at, created_at')
       .single();
 
     if (insErr || !inserted) {
@@ -136,12 +163,18 @@ Deno.serve(async (req) => {
     }
 
     const isFirstSend = !letter.sent_at;
+    const scheduled =
+      typeof body.scheduledDeliveryAt === 'string' && body.scheduledDeliveryAt.trim().length > 0
+        ? body.scheduledDeliveryAt
+        : null;
+
     await admin
       .from('letters')
       .update({
         status: letter.status === 'draft' || letter.status === 'revoked' ? 'sent' : letter.status,
         sent_at: letter.sent_at ?? now,
         revoked_at: null,
+        scheduled_delivery_at: scheduled,
       })
       .eq('id', letterId);
 
@@ -153,6 +186,8 @@ Deno.serve(async (req) => {
       link: {
         id: inserted.id,
         token,
+        lockType: inserted.lock_type ?? 'none',
+        lockHint: inserted.lock_hint ?? '',
         expiresAt: inserted.expires_at,
         revokedAt: inserted.revoked_at,
         lastAccessedAt: inserted.last_accessed_at,

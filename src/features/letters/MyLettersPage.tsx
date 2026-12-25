@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Feather, FileText, Trash2 } from 'lucide-react';
-import { Button } from '../../components/Button';
+import { Clock, Feather, FileText, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formatLetterTitle, formatShortDate, type LetterSummary } from '../../domain/letter';
 import { deleteLocalEnvelopeAndLinks } from '../../services/deliveryService';
@@ -13,16 +13,15 @@ export function MyLettersPage() {
   const [letters, setLetters] = useState<LetterSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LetterSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadLetters = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError(null);
     try {
-      const repo = getLetterRepository();
-      const list = await repo.listLetters(user.id);
-      setLetters(list);
+      setLetters(await getLetterRepository().listLetters(user.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your letters.');
     } finally {
@@ -34,35 +33,94 @@ export function MyLettersPage() {
     void loadLetters();
   }, [loadLetters]);
 
-  async function handleDelete(letter: LetterSummary) {
-    const title = formatLetterTitle(letter);
-    if (!window.confirm(`Permanently delete "${title}" and all its photographs?`)) {
-      return;
-    }
-    setDeletingId(letter.id);
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await deleteLocalEnvelopeAndLinks(letter.id);
-      await getLetterRepository().deleteLetter(letter.id);
-      setLetters((prev) => prev.filter((item) => item.id !== letter.id));
+      await deleteLocalEnvelopeAndLinks(deleteTarget.id);
+      await getLetterRepository().deleteLetter(deleteTarget.id);
+      setLetters((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete letter.');
     } finally {
-      setDeletingId(null);
+      setDeleting(false);
     }
+  }
+
+  const drafts = letters.filter((l) => l.status === 'draft');
+  const inTransit = letters.filter((l) => l.status === 'sent' || l.status === 'revoked');
+  const keepsakes = letters.filter((l) => l.status === 'opened' || l.status === 'read');
+
+  function renderEnvelopeCard(letter: LetterSummary, idx: number) {
+    const tilt = idx % 2 === 0 ? '-rotate-1' : 'rotate-1';
+    const isScheduled =
+      letter.scheduledDeliveryAt && new Date(letter.scheduledDeliveryAt).getTime() > Date.now();
+
+    return (
+      <article
+        key={letter.id}
+        className={`paper-surface rounded-[10px] overflow-hidden transition-transform duration-200 hover:rotate-0 hover:-translate-y-1 ${tilt}`}
+      >
+        <div className="airmail-stripe w-full" aria-hidden="true" />
+        <div className="p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              to={`/letters/${letter.id}`}
+              className="font-serif-display text-lg font-medium text-[#1c1b18] hover:text-[#961e26] transition-colors line-clamp-1"
+            >
+              {formatLetterTitle(letter)}
+            </Link>
+            <StatusBadge status={letter.status} />
+          </div>
+
+          <p className="font-mono-meta text-xs text-[#5c4e3c]">
+            {letter.pageCount} {letter.pageCount === 1 ? 'page' : 'pages'} · {formatShortDate(letter.updatedAt)}
+          </p>
+
+          {isScheduled && (
+            <p className="inline-flex items-center gap-1 rounded-full border border-[#c89a3f]/65 bg-[#fbf3e2] px-2.5 py-0.5 font-mono-meta text-[11px] text-[#78532c]">
+              <Clock className="h-3 w-3 text-[#c96a29]" aria-hidden="true" />
+              <span>Evening post scheduled</span>
+            </p>
+          )}
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#d4b986]">
+            <Link
+              to={`/letters/${letter.id}`}
+              className="inline-flex min-h-[38px] items-center rounded-[6px] border border-[#c89a3f]/75 bg-[#fbf3e2] px-3 text-xs font-medium text-[#1c1b18] hover:bg-[#eedfbe]"
+            >
+              Open drawer
+            </Link>
+            <button
+              type="button"
+              aria-label={`Delete ${formatLetterTitle(letter)}`}
+              onClick={() => setDeleteTarget(letter)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] text-[#5c4e3c] hover:bg-[#f6dfdf] hover:text-[#961e26] cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </article>
+    );
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-medium text-[#fbf4e4]">My Letters</h1>
-          <p className="mt-1 text-sm text-[#d6cbb3]">
-            Your private correspondence desk — drafts and saved pages.
+          <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
+            Correspondence Drawer
+          </p>
+          <h1 className="mt-1 text-3xl font-medium text-[#fbf3e2]">My Letters</h1>
+          <p className="mt-1 text-sm text-[#cfcfc1]">
+            Drafts resting on your desk, mail in transit, and opened keepsakes.
           </p>
         </div>
         <Link
           to="/letters/new"
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] border border-[#c49a48]/55 bg-[#8e1b22] px-4 py-2 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#6f1218] transition-colors"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[8px] border border-[#c89a3f]/55 bg-[#961e26] px-4 py-2 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#75151c] transition-colors"
         >
           <Feather className="h-4 w-4" aria-hidden="true" />
           <span>Write a letter</span>
@@ -70,99 +128,89 @@ export function MyLettersPage() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-[10px] border border-[#e3c3c1] bg-[#fbefee] px-4 py-3 text-sm text-[var(--color-danger)]">
+        <div role="alert" className="rounded-[10px] border border-[#d6989b] bg-[#f6dfdf] px-4 py-3 text-sm text-[#961e26]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="paper-card h-56 animate-pulse rounded-[12px] p-4" />
-          ))}
+        <div className="walnut-tray rounded-[16px] p-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="paper-card h-36 animate-pulse rounded-[10px]" />
+            ))}
+          </div>
         </div>
       ) : letters.length === 0 ? (
-        <div className="paper-surface rounded-[14px] p-8 sm:p-12 text-center">
-          <FileText className="mx-auto h-9 w-9 text-[#8b6d52]/70" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-medium text-[var(--color-ink)]">
-            Your desk is quiet for now
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--color-ink-muted)]">
-            Start by photographing a handwritten page. We will keep the original safely intact while you crop and gently warm the paper.
-          </p>
-          <div className="mt-6">
-            <Link
-              to="/letters/new"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-[10px] bg-[var(--color-terracotta)] px-6 text-sm font-medium text-[#fffdf9] hover:bg-[var(--color-terracotta-dark)] transition-colors"
-            >
-              <Feather className="h-4 w-4" aria-hidden="true" />
-              <span>Write your first letter</span>
-            </Link>
+        <div className="walnut-tray rounded-[16px] p-5">
+          <div className="baize-mat rounded-[12px] p-8 sm:p-12 text-center space-y-3">
+            <FileText className="mx-auto h-9 w-9 text-[#c89a3f]/75" aria-hidden="true" />
+            <h2 className="text-xl font-medium text-[#fbf3e2]">Your workbench is quiet for now</h2>
+            <p className="mx-auto max-w-md text-sm text-[#cfcfc1]">
+              Start by photographing a handwritten page. Fold it, lock it with a brass dial clue, and tuck a dried orange slice inside.
+            </p>
+            <div className="pt-2">
+              <Link
+                to="/letters/new"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-[10px] border border-[#c89a3f]/55 bg-[#961e26] px-6 text-sm font-medium text-[#fff7eb] hover:bg-[#75151c]"
+              >
+                <Feather className="h-4 w-4" aria-hidden="true" />
+                <span>Write your first letter</span>
+              </Link>
+            </div>
           </div>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {letters.map((letter) => (
-            <article
-              key={letter.id}
-              className="paper-card flex flex-col overflow-hidden rounded-[12px] transition-shadow hover:shadow-md"
-            >
-              <Link
-                to={`/letters/${letter.id}`}
-                className="relative flex aspect-[4/3] items-center justify-center bg-[#e7d7b8] overflow-hidden border-b border-[#d8c299]"
-              >
-                {letter.coverThumbnailUrl ? (
-                  <img
-                    src={letter.coverThumbnailUrl}
-                    alt={`Preview of ${formatLetterTitle(letter)}`}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center gap-1.5 text-[#8b6d52]/70">
-                    <FileText className="h-8 w-8" aria-hidden="true" />
-                    <span className="text-xs font-mono-meta">No pages yet</span>
-                  </div>
-                )}
-              </Link>
+        <div className="walnut-tray rounded-[16px] p-4 sm:p-6">
+          <div className="baize-mat rounded-[12px] p-4 sm:p-6 grid gap-7 lg:grid-cols-3">
+            {/* Compartment 1: On the Desk */}
+            <section className="space-y-3">
+              <h2 className="font-mono-meta text-xs uppercase tracking-[0.16em] text-[#e5c378] border-b border-[#c89a3f]/30 pb-1.5">
+                On the Desk · {drafts.length}
+              </h2>
+              {drafts.length === 0 ? (
+                <p className="text-xs italic text-[#cfcfc1]/70">No drafts resting here.</p>
+              ) : (
+                <div className="space-y-4">{drafts.map(renderEnvelopeCard)}</div>
+              )}
+            </section>
 
-              <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to={`/letters/${letter.id}`}
-                    className="font-serif-display text-lg font-medium text-[var(--color-ink)] hover:text-[var(--color-terracotta)] transition-colors line-clamp-1"
-                  >
-                    {formatLetterTitle(letter)}
-                  </Link>
-                  <StatusBadge status={letter.status} />
-                </div>
+            {/* Compartment 2: In Transit */}
+            <section className="space-y-3">
+              <h2 className="font-mono-meta text-xs uppercase tracking-[0.16em] text-[#e5c378] border-b border-[#c89a3f]/30 pb-1.5">
+                In Transit · {inTransit.length}
+              </h2>
+              {inTransit.length === 0 ? (
+                <p className="text-xs italic text-[#cfcfc1]/70">Nothing waiting to be opened.</p>
+              ) : (
+                <div className="space-y-4">{inTransit.map(renderEnvelopeCard)}</div>
+              )}
+            </section>
 
-                <p className="mt-1.5 font-mono-meta text-xs text-[var(--color-ink-muted)]">
-                  {letter.pageCount} {letter.pageCount === 1 ? 'page' : 'pages'} · Updated {formatShortDate(letter.updatedAt)}
-                </p>
-
-                <div className="mt-auto pt-4 flex items-center justify-between gap-2">
-                  <Link
-                    to={`/letters/${letter.id}`}
-                    className="inline-flex min-h-[40px] items-center rounded-[8px] border border-[#c49a48]/70 bg-[#fbf4e4] px-3 text-sm font-medium text-[#1c1b18] hover:bg-[#eedfbe] transition-colors"
-                  >
-                    View details
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${formatLetterTitle(letter)}`}
-                    disabled={deletingId === letter.id}
-                    onClick={() => void handleDelete(letter)}
-                  >
-                    <Trash2 className="h-4 w-4 text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-            </article>
-          ))}
+            {/* Compartment 3: Sent Keepsakes */}
+            <section className="space-y-3">
+              <h2 className="font-mono-meta text-xs uppercase tracking-[0.16em] text-[#e5c378] border-b border-[#c89a3f]/30 pb-1.5">
+                Keepsakes · {keepsakes.length}
+              </h2>
+              {keepsakes.length === 0 ? (
+                <p className="text-xs italic text-[#cfcfc1]/70">Opened letters collect here.</p>
+              ) : (
+                <div className="space-y-4">{keepsakes.map(renderEnvelopeCard)}</div>
+              )}
+            </section>
+          </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`Delete “${deleteTarget ? formatLetterTitle(deleteTarget) : ''}”?`}
+        description="This permanently removes the letter, its envelope, delivery link, and all uploaded photographs."
+        confirmLabel="Delete permanently"
+        busy={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

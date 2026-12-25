@@ -72,20 +72,13 @@ export async function requestPasswordlessSignIn(email: string): Promise<AuthResu
   const { error } = await supabase.auth.signInWithOtp({
     email: trimmed,
     options: {
-      shouldCreateUser: false, // Invite-only: never auto-create unknown accounts
+      shouldCreateUser: true, // Open registration: anyone can create a private desk
       emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}letters`,
     },
   });
 
   if (error) {
-    return {
-      ok: false,
-      error:
-        error.message.toLowerCase().includes('signups not allowed') ||
-        error.message.toLowerCase().includes('user not found')
-          ? 'This post office is invite-only. Please ask the owner to invite your email address.'
-          : error.message,
-    };
+    return { ok: false, error: error.message };
   }
 
   return { ok: true, data: { mode: 'otp_sent' } };

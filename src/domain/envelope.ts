@@ -30,10 +30,35 @@ export const SEAL_THEME_IDS = [
 ] as const;
 export type SealThemeId = (typeof SEAL_THEME_IDS)[number];
 
+export const ATMOSPHERE_IDS = [
+  'winter_hearth',
+  'rainy_midnight',
+  'golden_sunday',
+  'monsoon_evening',
+] as const;
+export type AtmosphereId = (typeof ATMOSPHERE_IDS)[number];
+
+export const KEEPSAKE_IDS = [
+  'none',
+  'pine_sprig',
+  'dried_orange',
+  'pressed_marigold',
+  'pressed_rose',
+  'lavender_sprig',
+  'ps_slip',
+] as const;
+export type KeepsakeId = (typeof KEEPSAKE_IDS)[number];
+
+export const LOCK_TYPES = ['none', 'dial_code', 'word_cipher', 'seal_jigsaw'] as const;
+export type LockType = (typeof LOCK_TYPES)[number];
+
 export const EnvelopeConfigSchema = z.object({
   envelopeTheme: z.enum(ENVELOPE_THEME_IDS).default('par_avion_airmail'),
   stampTheme: z.enum(STAMP_THEME_IDS).default('post_quill'),
   sealTheme: z.enum(SEAL_THEME_IDS).default('oxblood_quill'),
+  atmosphere: z.enum(ATMOSPHERE_IDS).default('winter_hearth'),
+  keepsake: z.enum(KEEPSAKE_IDS).default('dried_orange'),
+  psNote: z.string().trim().max(240, 'P.S. note must be 240 characters or fewer.').nullable().default(null),
   senderDisplayName: z.string().trim().max(80, 'Sender name must be 80 characters or fewer.').default(''),
   recipientDisplayName: z.string().trim().max(80, 'Recipient name must be 80 characters or fewer.').default(''),
   displayDate: z.string().trim().max(32).nullable().default(null),
@@ -73,8 +98,8 @@ export const ENVELOPE_THEMES: Record<EnvelopeThemeId, EnvelopeThemeDef> = {
     id: 'traditional_cream',
     label: 'Cotton Vellum',
     description: 'Warm antique rag paper with delicate brass border.',
-    bgHex: '#FBF4E4',
-    paperEdgeHex: '#C49A48',
+    bgHex: '#FBF3E2',
+    paperEdgeHex: '#C89A3F',
     textHex: '#1C1B18',
     mutedTextHex: '#5C4E3C',
     flapLineHex: '#D4B982',
@@ -85,7 +110,7 @@ export const ENVELOPE_THEMES: Record<EnvelopeThemeId, EnvelopeThemeDef> = {
   aged_brown_kraft: {
     id: 'aged_brown_kraft',
     label: 'Aged Kraft Parcel',
-    description: 'Tactile brown wrapping paper like a keepsake packet.',
+    description: 'Tactile brown wrapping paper like a winter keepsake packet.',
     bgHex: '#D8BE96',
     paperEdgeHex: '#9E7B4F',
     textHex: '#261B12',
@@ -97,11 +122,11 @@ export const ENVELOPE_THEMES: Record<EnvelopeThemeId, EnvelopeThemeDef> = {
   },
   emerald_stationery: {
     id: 'emerald_stationery',
-    label: 'Heritage Emerald',
-    description: 'Deep banker’s-green envelope embossed in antique brass.',
-    bgHex: '#16382C',
-    paperEdgeHex: '#C49A48',
-    textHex: '#FBF4E4',
+    label: 'Evergreen Pine',
+    description: 'Deep pine-baize envelope embossed in antique brass.',
+    bgHex: '#16382B',
+    paperEdgeHex: '#C89A3F',
+    textHex: '#FBF3E2',
     mutedTextHex: '#D5C7A8',
     flapLineHex: '#2D604D',
     hasAirmailStripe: false,
@@ -113,8 +138,8 @@ export const ENVELOPE_THEMES: Record<EnvelopeThemeId, EnvelopeThemeDef> = {
     label: 'Midnight Indigo',
     description: 'Saturated fountain-pen blue with warm gold stamping.',
     bgHex: '#182C4F',
-    paperEdgeHex: '#C49A48',
-    textHex: '#FBF4E4',
+    paperEdgeHex: '#C89A3F',
+    textHex: '#FBF3E2',
     mutedTextHex: '#CAD5E8',
     flapLineHex: '#2F4D7E',
     hasAirmailStripe: false,
@@ -124,9 +149,9 @@ export const ENVELOPE_THEMES: Record<EnvelopeThemeId, EnvelopeThemeDef> = {
   registered_post: {
     id: 'registered_post',
     label: 'Registered Mail',
-    description: 'Old-world official registered label & crimson border.',
-    bgHex: '#F3E7CC',
-    paperEdgeHex: '#8E1B22',
+    description: 'Official registered label & cranberry border.',
+    bgHex: '#F3E5C8',
+    paperEdgeHex: '#961E26',
     textHex: '#1C1B18',
     mutedTextHex: '#5C4E3C',
     flapLineHex: '#C99B89',
@@ -153,23 +178,23 @@ export const STAMP_THEMES: Record<StampThemeId, StampThemeDef> = {
     id: 'post_quill',
     label: 'Writer’s Quill',
     valueText: '₹5',
-    borderHex: '#8E1B22',
-    bgHex: '#FBF4E4',
-    inkHex: '#8E1B22',
+    borderHex: '#961E26',
+    bgHex: '#FBF3E2',
+    inkHex: '#961E26',
     caption: 'POST',
   },
   banyan_bird: {
     id: 'banyan_bird',
     label: 'Songbird',
     valueText: '₹10',
-    borderHex: '#1B4B84',
+    borderHex: '#1E3E6E',
     bgHex: '#EEF3FA',
-    inkHex: '#1B4B84',
+    inkHex: '#1E3E6E',
     caption: 'AIR',
   },
   mountain_pass: {
     id: 'mountain_pass',
-    label: 'Highland Pass',
+    label: 'Pine Ridge',
     valueText: '₹2',
     borderHex: '#1E5640',
     bgHex: '#ECF4EF',
@@ -178,7 +203,7 @@ export const STAMP_THEMES: Record<StampThemeId, StampThemeDef> = {
   },
   sunburst_lotus: {
     id: 'sunburst_lotus',
-    label: 'Golden Sun',
+    label: 'Beeswax Sun',
     valueText: '₹5',
     borderHex: '#A66F1E',
     bgHex: '#FCF4E1',
@@ -187,7 +212,7 @@ export const STAMP_THEMES: Record<StampThemeId, StampThemeDef> = {
   },
   lighthouse_post: {
     id: 'lighthouse_post',
-    label: 'Coastal Light',
+    label: 'Harbour Light',
     valueText: '₹15',
     borderHex: '#283F66',
     bgHex: '#EFF2F7',
@@ -196,7 +221,7 @@ export const STAMP_THEMES: Record<StampThemeId, StampThemeDef> = {
   },
   vintage_compass: {
     id: 'vintage_compass',
-    label: 'Compass Rose',
+    label: 'North Star',
     valueText: '₹20',
     borderHex: '#6F2A3A',
     bgHex: '#F8ECF0',
@@ -219,15 +244,15 @@ export interface SealThemeDef {
 export const SEAL_THEMES: Record<SealThemeId, SealThemeDef> = {
   oxblood_quill: {
     id: 'oxblood_quill',
-    label: 'Oxblood Quill',
-    waxHex: '#8E1B22',
+    label: 'Cranberry Quill',
+    waxHex: '#961E26',
     rimHex: '#5E0E13',
-    highlightHex: '#C2464D',
+    highlightHex: '#C4454D',
     emblemHex: '#F6E6CE',
   },
   emerald_leaf: {
     id: 'emerald_leaf',
-    label: 'Emerald Leaf',
+    label: 'Pine Leaf',
     waxHex: '#1D5E45',
     rimHex: '#103A2A',
     highlightHex: '#3B8A6B',
@@ -236,17 +261,17 @@ export const SEAL_THEMES: Record<SealThemeId, SealThemeDef> = {
   brass_crown: {
     id: 'brass_crown',
     label: 'Antique Brass',
-    waxHex: '#B6842D',
+    waxHex: '#C89A3F',
     rimHex: '#7A5413',
-    highlightHex: '#DFB664',
+    highlightHex: '#E5C06E',
     emblemHex: '#2A1D08',
   },
   cobalt_anchor: {
     id: 'cobalt_anchor',
     label: 'Cobalt Blue',
-    waxHex: '#1B4B84',
-    rimHex: '#0F2E54',
-    highlightHex: '#4376B5',
+    waxHex: '#1E3E6E',
+    rimHex: '#0F2544',
+    highlightHex: '#436BA3',
     emblemHex: '#F7EFE0',
   },
   plum_heart: {
@@ -259,15 +284,83 @@ export const SEAL_THEMES: Record<SealThemeId, SealThemeDef> = {
   },
   amber_star: {
     id: 'amber_star',
-    label: 'Burnt Amber',
-    waxHex: '#A64B1C',
-    rimHex: '#6E2E0D',
-    highlightHex: '#D17A4A',
+    label: 'Spiced Citrus',
+    waxHex: '#C96A29',
+    rimHex: '#783B12',
+    highlightHex: '#E39154',
     emblemHex: '#FFF1D9',
   },
 };
 
 export const SEAL_THEME_LIST = SEAL_THEME_IDS.map((id) => SEAL_THEMES[id]);
+
+export interface AtmosphereDef {
+  id: AtmosphereId;
+  label: string;
+  description: string;
+  swatchHex: string;
+}
+
+export const ATMOSPHERE_LIST: AtmosphereDef[] = [
+  {
+    id: 'winter_hearth',
+    label: 'Winter Hearth',
+    description: 'Candle amber warmth & faint drifting snow.',
+    swatchHex: '#F0B95A',
+  },
+  {
+    id: 'rainy_midnight',
+    label: 'Rainy Midnight',
+    description: 'Brass lamp glow with gentle window rain.',
+    swatchHex: '#4A739B',
+  },
+  {
+    id: 'golden_sunday',
+    label: 'Golden Sunday',
+    description: 'Sunlit shafts & floating afternoon dust motes.',
+    swatchHex: '#D9A441',
+  },
+  {
+    id: 'monsoon_evening',
+    label: 'Monsoon Chai',
+    description: 'Deep twilight teal with warm evening rain.',
+    swatchHex: '#3A7B73',
+  },
+];
+
+export const ATMOSPHERES: Record<AtmosphereId, AtmosphereDef> = {
+  winter_hearth: ATMOSPHERE_LIST[0]!,
+  rainy_midnight: ATMOSPHERE_LIST[1]!,
+  golden_sunday: ATMOSPHERE_LIST[2]!,
+  monsoon_evening: ATMOSPHERE_LIST[3]!,
+};
+
+export interface KeepsakeDef {
+  id: KeepsakeId;
+  label: string;
+  accentHex: string;
+  shortNote: string;
+}
+
+export const KEEPSAKE_LIST: KeepsakeDef[] = [
+  { id: 'dried_orange', label: 'Dried Orange', accentHex: '#C96A29', shortNote: 'A warm citrus wheel' },
+  { id: 'pine_sprig', label: 'Pine Sprig', accentHex: '#3C6E52', shortNote: 'A quiet winter cutting' },
+  { id: 'pressed_marigold', label: 'Marigold', accentHex: '#D99323', shortNote: 'Pressed sunlit petals' },
+  { id: 'pressed_rose', label: 'Pressed Rose', accentHex: '#9E2A3B', shortNote: 'Kept between pages' },
+  { id: 'lavender_sprig', label: 'Lavender', accentHex: '#7A639E', shortNote: 'Dried calm sprig' },
+  { id: 'ps_slip', label: 'P.S. Note Slip', accentHex: '#8B6D52', shortNote: 'A folded extra line' },
+  { id: 'none', label: 'Nothing extra', accentHex: '#8C8170', shortNote: 'Just the letter' },
+];
+
+export const KEEPSAKES: Record<KeepsakeId, KeepsakeDef> = {
+  none: KEEPSAKE_LIST[6]!,
+  pine_sprig: KEEPSAKE_LIST[1]!,
+  dried_orange: KEEPSAKE_LIST[0]!,
+  pressed_marigold: KEEPSAKE_LIST[2]!,
+  pressed_rose: KEEPSAKE_LIST[3]!,
+  lavender_sprig: KEEPSAKE_LIST[4]!,
+  ps_slip: KEEPSAKE_LIST[5]!,
+};
 
 export function createDefaultEnvelopeConfig(
   overrides?: Partial<EnvelopeConfig>,
@@ -277,6 +370,9 @@ export function createDefaultEnvelopeConfig(
     envelopeTheme: overrides?.envelopeTheme ?? 'par_avion_airmail',
     stampTheme: overrides?.stampTheme ?? 'post_quill',
     sealTheme: overrides?.sealTheme ?? 'oxblood_quill',
+    atmosphere: overrides?.atmosphere ?? 'winter_hearth',
+    keepsake: overrides?.keepsake ?? 'dried_orange',
+    psNote: overrides?.psNote ?? null,
     senderDisplayName: overrides?.senderDisplayName ?? '',
     recipientDisplayName: overrides?.recipientDisplayName ?? '',
     displayDate: overrides?.displayDate ?? today,

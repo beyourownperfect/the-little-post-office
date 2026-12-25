@@ -1,37 +1,84 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { createDefaultEnvelopeConfig } from '../../../domain/envelope';
+
+vi.mock('../../../services/keepsakeService', () => ({
+  isKeepsakeSaved: vi.fn().mockResolvedValue(false),
+  saveToKeepsakeBox: vi.fn().mockResolvedValue(undefined),
+}));
 import type { ResolvedDeliveryPayload } from '../../../services/deliveryService';
-import { EnvelopeOpeningSequence } from '../EnvelopeOpeningSequence';
+import { SampleParcelDemo } from '../../desk-opening/SampleParcelDemo';
+import { BrassDialLock } from '../../puzzle-lock/BrassDialLock';
+import { MendedSealPuzzle } from '../../puzzle-lock/MendedSealPuzzle';
+import { TypewriterWordLock } from '../../puzzle-lock/TypewriterWordLock';
 import { LetterReader } from '../LetterReader';
 
-describe('EnvelopeOpeningSequence', () => {
-  it('allows skipping straight to the letter and triggers onComplete', async () => {
-    const onComplete = vi.fn();
-    render(
-      <EnvelopeOpeningSequence
-        envelope={createDefaultEnvelopeConfig({ recipientDisplayName: 'Meera' })}
-        reducedMotion={false}
-        onComplete={onComplete}
-      />,
-    );
+describe('Assemble with Care puzzle locks', () => {
+  it('BrassDialLock spins dials and calls onAttemptUnlock with 4-digit code', async () => {
+    const attempt = vi.fn().mockResolvedValue({ ok: true });
+    render(<BrassDialLock hint="Date clue" onAttemptUnlock={attempt} />);
 
-    expect(screen.getByText(/For Meera/i)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Skip animation/i }));
-    expect(onComplete).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Increase dial 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Increase dial 4' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Increase dial 4' }));
+    await userEvent.click(screen.getByRole('button', { name: /Pull brass latch/i }));
+    expect(attempt).toHaveBeenCalledWith('1002');
+  });
+
+  it('TypewriterWordLock stamps letters and submits secret word', async () => {
+    const attempt = vi.fn().mockResolvedValue({ ok: true });
+    render(<TypewriterWordLock hint="Warm drink" onAttemptUnlock={attempt} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'C' }));
+    await userEvent.click(screen.getByRole('button', { name: 'H' }));
+    await userEvent.click(screen.getByRole('button', { name: 'A' }));
+    await userEvent.click(screen.getByRole('button', { name: 'I' }));
+    await userEvent.click(screen.getByRole('button', { name: /Pull return lever/i }));
+    expect(attempt).toHaveBeenCalledWith('CHAI');
+  });
+
+  it('MendedSealPuzzle completes after placing all 6 pieces', () => {
+    vi.useFakeTimers();
+    try {
+      const onComplete = vi.fn();
+      render(<MendedSealPuzzle onComplete={onComplete} />);
+      const buttons = screen.getAllByRole('button', { name: /seal piece/i });
+      expect(buttons).toHaveLength(6);
+      for (const btn of buttons) {
+        fireEvent.click(btn);
+      }
+      act(() => {
+        vi.advanceTimersByTime(700);
+      });
+      expect(onComplete).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('SampleParcelDemo', () => {
+  it('opens the live sample parcel through seal break and pull', async () => {
+    render(<SampleParcelDemo />);
+    await userEvent.click(screen.getByRole('button', { name: /Break sample wax seal/i }));
+    const pullBtn = await screen.findByRole('button', { name: /Pull out letter/i });
+    await userEvent.click(pullBtn);
+    expect(screen.getByText(/Some notes deserve more than a notification/i)).toBeInTheDocument();
   });
 });
 
 describe('LetterReader', () => {
   const samplePayload: ResolvedDeliveryPayload = {
+    state: 'ready',
+    lockType: 'none',
     envelope: {
-      envelopeTheme: 'par_avion_airmail',
-      stampTheme: 'post_quill',
-      sealTheme: 'oxblood_quill',
-      senderDisplayName: 'Sandeep',
-      recipientDisplayName: 'Meera',
-      displayDate: '2026-12-24',
+      ...createDefaultEnvelopeConfig({
+        senderDisplayName: 'Sandeep',
+        recipientDisplayName: 'Meera',
+        displayDate: '2026-12-25',
+      }),
       messageNote: 'Read slowly.',
     },
     letter: {
@@ -47,28 +94,32 @@ describe('LetterReader', () => {
     isLocalPreview: true,
   };
 
-  it('supports zoom controls and conditional download buttons', async () => {
-    const onFoldBack = vi.fn();
-    render(<LetterReader payload={samplePayload} onFoldBack={onFoldBack} />);
+  it('supports zoom controls, magnifying loupe toggle, stack view, and archival backup button', async () => {
+    render(
+      <MemoryRouter>
+        <LetterReader shareToken={'a'.repeat(43)} payload={samplePayload} onFoldBack={vi.fn()} />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByText('100%')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Zoom in/i }));
     expect(screen.getByText('125%')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Reset zoom/i }));
-    expect(screen.getByText('100%')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Download/i })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: /Use magnifying loupe/i }));
+    expect(screen.getByRole('button', { name: /Hide magnifying loupe/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Save offline backup/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Keep in my Keepsake Box/i })).toBeInTheDocument();
   });
 
-  it('hides download buttons when allowDownload is false', () => {
+  it('hides downloads and archival backup when allowDownload is false', () => {
     render(
-      <LetterReader
-        payload={{
-          ...samplePayload,
-          letter: { ...samplePayload.letter, allowDownload: false },
-        }}
-        onFoldBack={vi.fn()}
-      />,
+      <MemoryRouter>
+        <LetterReader
+          payload={{ ...samplePayload, letter: { ...samplePayload.letter, allowDownload: false } }}
+          onFoldBack={vi.fn()}
+        />
+      </MemoryRouter>,
     );
     expect(screen.queryByRole('button', { name: /Download/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save offline backup/i })).not.toBeInTheDocument();
   });
 });

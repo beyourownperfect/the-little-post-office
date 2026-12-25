@@ -19,7 +19,7 @@ describe('EnvelopePreview', () => {
     expect(screen.getByText(/FROM: Sandeep/i)).toBeInTheDocument();
     expect(screen.getByText(/Read with chai/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Postage stamp: Songbird/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Wax seal: Emerald Leaf/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Wax seal: Pine Leaf/i)).toBeInTheDocument();
   });
 
   it('renders Registered Mail badge when registered_post theme is selected', () => {

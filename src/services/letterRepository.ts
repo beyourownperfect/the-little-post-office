@@ -92,6 +92,7 @@ interface LocalLetterRow {
   sentAt: string | null;
   openedAt: string | null;
   revokedAt: string | null;
+  scheduledDeliveryAt: string | null;
 }
 
 interface LocalPageRow {
@@ -250,6 +251,7 @@ class LocalLetterRepository implements LetterRepository {
       sentAt: null,
       openedAt: null,
       revokedAt: null,
+      scheduledDeliveryAt: null,
     };
     await set(id, row, letterStore);
 
@@ -549,6 +551,7 @@ class SupabaseLetterRepository implements LetterRepository {
         sentAt: (row.sent_at as string | null) ?? null,
         openedAt: (row.opened_at as string | null) ?? null,
         revokedAt: (row.revoked_at as string | null) ?? null,
+        scheduledDeliveryAt: (row.scheduled_delivery_at as string | null) ?? null,
       });
     }
     return summaries;
@@ -624,6 +627,7 @@ class SupabaseLetterRepository implements LetterRepository {
         sentAt: (row.sent_at as string | null) ?? null,
         openedAt: (row.opened_at as string | null) ?? null,
         revokedAt: (row.revoked_at as string | null) ?? null,
+        scheduledDeliveryAt: (row.scheduled_delivery_at as string | null) ?? null,
       },
       pages,
       events,
@@ -667,6 +671,7 @@ class SupabaseLetterRepository implements LetterRepository {
       sentAt: null,
       openedAt: null,
       revokedAt: null,
+      scheduledDeliveryAt: null,
     };
   }
 
