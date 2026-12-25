@@ -21,8 +21,8 @@ import { Button } from '../../components/Button';
 import { KeepsakeEmblem } from '../../components/KeepsakeEmblem';
 import { KEEPSAKES } from '../../domain/envelope';
 import { exportArchivalKeepsakeHtml } from '../../domain/keepsakeExport';
-import { playPaperSlide, playSoftChime } from '../../domain/foley';
-import type { ResolvedDeliveryPayload } from '../../services/deliveryService';
+import { playPaperSlide, playSoftChime, playWaxPress } from '../../domain/foley';
+import { sendLetterEcho, type ResolvedDeliveryPayload } from '../../services/deliveryService';
 import { isKeepsakeSaved, saveToKeepsakeBox } from '../../services/keepsakeService';
 
 interface LetterReaderProps {
@@ -53,6 +53,10 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
   const [savedInBox, setSavedInBox] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [echoDraft, setEchoDraft] = useState('');
+  const [echoSending, setEchoSending] = useState(false);
+  const [echoSent, setEchoSent] = useState(Boolean(payload.letter.hasEcho));
+  const [echoError, setEchoError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!shareToken) return;
@@ -143,6 +147,8 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
         displayDate: payload.envelope.displayDate,
         messageNote: payload.envelope.messageNote,
         keepsake: payload.envelope.keepsake,
+        keepsakeNote: payload.envelope.keepsakeNote,
+        eventTag: payload.envelope.eventTag,
         psNote: payload.envelope.psNote,
         pageUrls: payload.letter.pages.map((p) => p.url),
       });
@@ -164,11 +170,28 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
       envelopeTheme: payload.envelope.envelopeTheme,
       sealTheme: payload.envelope.sealTheme,
       keepsake: payload.envelope.keepsake,
+      keepsakeNote: payload.envelope.keepsakeNote,
+      eventTag: payload.envelope.eventTag,
       displayDate: payload.envelope.displayDate,
     });
     setSavedInBox(true);
     playSoftChime();
     setNotice('Tucked safely into your Keepsake Box.');
+  }
+
+  async function handleSendEcho() {
+    if (!shareToken || !echoDraft.trim() || echoSending || echoSent) return;
+    setEchoSending(true);
+    setEchoError(null);
+    const res = await sendLetterEcho(shareToken, echoDraft);
+    setEchoSending(false);
+    if (res.ok) {
+      playWaxPress();
+      setEchoSent(true);
+      setEchoDraft('');
+    } else {
+      setEchoError(res.error);
+    }
   }
 
   function handleLoupeMove(url: string, e: PointerEvent<HTMLDivElement>) {
@@ -206,6 +229,7 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
               ? `From ${payload.envelope.senderDisplayName}`
               : 'Private correspondence'}
             {payload.envelope.displayDate ? ` · ${payload.envelope.displayDate}` : ''}
+            {payload.envelope.eventTag ? ` · ${payload.envelope.eventTag}` : ''}
           </p>
         </div>
 
@@ -247,9 +271,16 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
           {payload.envelope.keepsake !== 'none' && (
             <div className="flex items-center gap-2 rounded-full border border-[#d4b986] bg-[#fbf3e2] px-3 py-1">
               <KeepsakeEmblem id={payload.envelope.keepsake} size={28} />
-              <span className="font-mono-meta text-[11px] text-[#78532c]">
-                {keepsakeMeta.label}
-              </span>
+              <div className="leading-tight">
+                <span className="block font-mono-meta text-[11px] text-[#78532c]">
+                  {keepsakeMeta.label}
+                </span>
+                {payload.envelope.keepsakeNote && (
+                  <span className="block text-[11px] italic text-[#5c4e3c]">
+                    “{payload.envelope.keepsakeNote}”
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -329,9 +360,48 @@ export function LetterReader({ shareToken, payload, onFoldBack }: LetterReaderPr
         })}
       </div>
 
-      {/* Keepsake Treasury & Backup Footer */}
+      {/* Keepsake Treasury, Optional One-Shot Echo & Backup Footer */}
       <div className="walnut-tray rounded-[14px] p-4 sm:p-5 mb-20">
-        <div className="baize-mat rounded-[10px] p-4 sm:p-5 text-center space-y-3">
+        <div className="baize-mat rounded-[10px] p-4 sm:p-5 text-center space-y-4">
+          {shareToken && payload.envelope.allowEcho !== false && (
+            <div className="mx-auto max-w-md border-b border-[#c89a3f]/30 pb-4 space-y-2.5 text-left">
+              {echoSent ? (
+                <p className="text-center font-mono-meta text-xs text-[#e5c378]">
+                  Your note back was sent.
+                </p>
+              ) : (
+                <>
+                  <label htmlFor="recipient-echo" className="block font-mono-meta text-[11px] uppercase tracking-[0.14em] text-[#e5c378]">
+                    Leave a line back <span className="normal-case tracking-normal text-[#cfcfc1]">(optional, sent once)</span>
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      id="recipient-echo"
+                      type="text"
+                      maxLength={160}
+                      value={echoDraft}
+                      onChange={(e) => setEchoDraft(e.target.value)}
+                      placeholder="Short note to the sender"
+                      className="flex-1 min-h-[42px] rounded-[8px] border border-[#c89a3f]/65 bg-[#fbf3e2] px-3 text-sm text-[#1c1b18]"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={echoSending || !echoDraft.trim()}
+                      onClick={() => void handleSendEcho()}
+                    >
+                      {echoSending ? 'Sending…' : 'Send once'}
+                    </Button>
+                  </div>
+                  {echoError && (
+                    <p role="alert" className="text-xs text-[#f6b8ba]">
+                      {echoError}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           <p className="font-serif-display text-lg text-[#fbf3e2]">
             Some letters deserve to be kept.
           </p>

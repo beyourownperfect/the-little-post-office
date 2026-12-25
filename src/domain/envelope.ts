@@ -58,6 +58,9 @@ export const EnvelopeConfigSchema = z.object({
   sealTheme: z.enum(SEAL_THEME_IDS).default('oxblood_quill'),
   atmosphere: z.enum(ATMOSPHERE_IDS).default('winter_hearth'),
   keepsake: z.enum(KEEPSAKE_IDS).default('dried_orange'),
+  keepsakeNote: z.string().trim().max(80, 'Keepsake note must be 80 characters or fewer.').nullable().default(null),
+  eventTag: z.string().trim().max(40, 'Occasion tag must be 40 characters or fewer.').nullable().default(null),
+  allowEcho: z.boolean().default(true),
   psNote: z.string().trim().max(240, 'P.S. note must be 240 characters or fewer.').nullable().default(null),
   senderDisplayName: z.string().trim().max(80, 'Sender name must be 80 characters or fewer.').default(''),
   recipientDisplayName: z.string().trim().max(80, 'Recipient name must be 80 characters or fewer.').default(''),
@@ -343,13 +346,13 @@ export interface KeepsakeDef {
 }
 
 export const KEEPSAKE_LIST: KeepsakeDef[] = [
-  { id: 'dried_orange', label: 'Dried Orange', accentHex: '#C96A29', shortNote: 'A warm citrus wheel' },
-  { id: 'pine_sprig', label: 'Pine Sprig', accentHex: '#3C6E52', shortNote: 'A quiet winter cutting' },
-  { id: 'pressed_marigold', label: 'Marigold', accentHex: '#D99323', shortNote: 'Pressed sunlit petals' },
-  { id: 'pressed_rose', label: 'Pressed Rose', accentHex: '#9E2A3B', shortNote: 'Kept between pages' },
-  { id: 'lavender_sprig', label: 'Lavender', accentHex: '#7A639E', shortNote: 'Dried calm sprig' },
-  { id: 'ps_slip', label: 'P.S. Note Slip', accentHex: '#8B6D52', shortNote: 'A folded extra line' },
-  { id: 'none', label: 'Nothing extra', accentHex: '#8C8170', shortNote: 'Just the letter' },
+  { id: 'dried_orange', label: 'Dried Orange', accentHex: '#C96A29', shortNote: 'Dried orange' },
+  { id: 'pine_sprig', label: 'Pine Sprig', accentHex: '#3C6E52', shortNote: 'Pine sprig' },
+  { id: 'pressed_marigold', label: 'Marigold', accentHex: '#D99323', shortNote: 'Marigold' },
+  { id: 'pressed_rose', label: 'Pressed Rose', accentHex: '#9E2A3B', shortNote: 'Pressed rose' },
+  { id: 'lavender_sprig', label: 'Lavender', accentHex: '#7A639E', shortNote: 'Lavender' },
+  { id: 'ps_slip', label: 'Note Slip', accentHex: '#8B6D52', shortNote: 'Extra slip' },
+  { id: 'none', label: 'Nothing extra', accentHex: '#8C8170', shortNote: 'None' },
 ];
 
 export const KEEPSAKES: Record<KeepsakeId, KeepsakeDef> = {
@@ -372,6 +375,9 @@ export function createDefaultEnvelopeConfig(
     sealTheme: overrides?.sealTheme ?? 'oxblood_quill',
     atmosphere: overrides?.atmosphere ?? 'winter_hearth',
     keepsake: overrides?.keepsake ?? 'dried_orange',
+    keepsakeNote: overrides?.keepsakeNote ?? null,
+    eventTag: overrides?.eventTag ?? null,
+    allowEcho: overrides?.allowEcho ?? true,
     psNote: overrides?.psNote ?? null,
     senderDisplayName: overrides?.senderDisplayName ?? '',
     recipientDisplayName: overrides?.recipientDisplayName ?? '',

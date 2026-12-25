@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
   const { data: letter } = await admin
     .from('letters')
-    .select('id, title, message_note, status, allow_download, opened_at, revoked_at, scheduled_delivery_at')
+    .select('id, title, message_note, status, allow_download, opened_at, revoked_at, scheduled_delivery_at, recipient_echo')
     .eq('id', link.letter_id)
     .maybeSingle();
 
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   const { data: envelope } = await admin
     .from('envelopes')
     .select(
-      'envelope_theme, stamp_theme, seal_theme, atmosphere, keepsake, ps_note, sender_display_name, recipient_display_name, display_date',
+      'envelope_theme, stamp_theme, seal_theme, atmosphere, keepsake, keepsake_note, event_tag, allow_echo, ps_note, sender_display_name, recipient_display_name, display_date',
     )
     .eq('letter_id', letter.id)
     .maybeSingle();
@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
     sealTheme: envelope?.seal_theme ?? 'oxblood_quill',
     atmosphere: envelope?.atmosphere ?? 'winter_hearth',
     keepsake: envelope?.keepsake ?? 'dried_orange',
+    keepsakeNote: null as string | null,
+    eventTag: envelope?.event_tag ?? null,
+    allowEcho: envelope?.allow_echo !== false,
     psNote: null as string | null,
     senderDisplayName: envelope?.sender_display_name ?? '',
     recipientDisplayName: envelope?.recipient_display_name ?? '',
@@ -147,12 +150,14 @@ Deno.serve(async (req) => {
     lockType,
     envelope: {
       ...publicEnvelope,
+      keepsakeNote: envelope?.keepsake_note ?? null,
       psNote: envelope?.ps_note ?? null,
       messageNote: letter.message_note ?? null,
     },
     letter: {
       title: letter.title ?? null,
       allowDownload: Boolean(letter.allow_download),
+      hasEcho: Boolean(letter.recipient_echo),
       pageCount: signedPages.length,
       pages: signedPages,
     },

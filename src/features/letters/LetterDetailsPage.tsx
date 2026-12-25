@@ -262,6 +262,29 @@ export function LetterDetailsPage() {
             )}
           </section>
 
+          {/* One-Shot Recipient Echo (when left by recipient) */}
+          {letter.recipientEcho && (
+            <section className="paper-surface rounded-[14px] p-5 space-y-2 border-l-4 border-l-[#1e5640]">
+              <p className="font-mono-meta text-[11px] uppercase tracking-[0.14em] text-[#1e5640]">
+                Note back from recipient
+              </p>
+              <p className="font-serif-display text-lg leading-relaxed text-[#1c1b18]">
+                “{letter.recipientEcho}”
+              </p>
+              {letter.recipientEchoAt && (
+                <p className="font-mono-meta text-xs text-[#5c4e3c]">
+                  {new Intl.DateTimeFormat(undefined, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }).format(new Date(letter.recipientEchoAt))}
+                </p>
+              )}
+            </section>
+          )}
+
           {/* Minimal Event Timeline */}
           <section className="paper-surface rounded-[14px] p-5 space-y-3">
             <h2 className="text-xl font-medium text-[#1c1b18]">Postmark history</h2>

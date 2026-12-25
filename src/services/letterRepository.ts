@@ -65,6 +65,7 @@ export interface LetterRepository {
     status: LetterStatus,
     timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
   ): Promise<void>;
+  saveLocalRecipientEcho(letterId: string, message: string, sentAt: string): Promise<void>;
   recordLocalEvent(letterId: string, eventType: LetterEventType): Promise<void>;
   deleteLetter(letterId: string): Promise<void>;
   addPage(input: AddPageInput): Promise<LetterPageRecord>;
@@ -93,6 +94,8 @@ interface LocalLetterRow {
   openedAt: string | null;
   revokedAt: string | null;
   scheduledDeliveryAt: string | null;
+  recipientEcho?: string | null;
+  recipientEchoAt?: string | null;
 }
 
 interface LocalPageRow {
@@ -252,6 +255,8 @@ class LocalLetterRepository implements LetterRepository {
       openedAt: null,
       revokedAt: null,
       scheduledDeliveryAt: null,
+      recipientEcho: null,
+      recipientEchoAt: null,
     };
     await set(id, row, letterStore);
 
@@ -496,6 +501,19 @@ class LocalLetterRepository implements LetterRepository {
     await this.touchLetter(letterId, now);
   }
 
+  async saveLocalRecipientEcho(letterId: string, message: string, sentAt: string): Promise<void> {
+    const letter = await get<LocalLetterRow>(letterId, letterStore);
+    if (!letter) return;
+    if (letter.recipientEcho) {
+      throw new Error('echo_already_sent');
+    }
+    await set(
+      letterId,
+      { ...letter, recipientEcho: message, recipientEchoAt: sentAt, updatedAt: sentAt },
+      letterStore,
+    );
+  }
+
   private async touchLetter(letterId: string, iso: string): Promise<void> {
     const letter = await get<LocalLetterRow>(letterId, letterStore);
     if (letter) {
@@ -517,7 +535,7 @@ class SupabaseLetterRepository implements LetterRepository {
   async listLetters(senderId: string): Promise<LetterSummary[]> {
     const { data, error } = await this.client
       .from('letters')
-      .select('*, letter_pages(id, processed_image_path, page_order)')
+      .select('*, letter_pages(id, processed_image_path, page_order), envelopes(event_tag, keepsake, seal_theme)')
       .eq('sender_id', senderId)
       .order('updated_at', { ascending: false });
 
@@ -535,6 +553,11 @@ class SupabaseLetterRepository implements LetterRepository {
           .createSignedUrl(pages[0].processed_image_path, 1800);
         coverThumbnailUrl = signed?.signedUrl ?? null;
       }
+      const envRaw = row.envelopes as
+        | { event_tag?: string | null; keepsake?: string; seal_theme?: string }
+        | Array<{ event_tag?: string | null; keepsake?: string; seal_theme?: string }>
+        | null;
+      const envObj = Array.isArray(envRaw) ? envRaw[0] : envRaw;
       summaries.push({
         id: row.id as string,
         senderId: row.sender_id as string,
@@ -552,6 +575,11 @@ class SupabaseLetterRepository implements LetterRepository {
         openedAt: (row.opened_at as string | null) ?? null,
         revokedAt: (row.revoked_at as string | null) ?? null,
         scheduledDeliveryAt: (row.scheduled_delivery_at as string | null) ?? null,
+        recipientEcho: (row.recipient_echo as string | null) ?? null,
+        recipientEchoAt: (row.recipient_echo_at as string | null) ?? null,
+        eventTag: envObj?.event_tag ?? null,
+        keepsake: (envObj?.keepsake as LetterSummary['keepsake']) ?? undefined,
+        sealTheme: (envObj?.seal_theme as LetterSummary['sealTheme']) ?? undefined,
       });
     }
     return summaries;
@@ -628,6 +656,8 @@ class SupabaseLetterRepository implements LetterRepository {
         openedAt: (row.opened_at as string | null) ?? null,
         revokedAt: (row.revoked_at as string | null) ?? null,
         scheduledDeliveryAt: (row.scheduled_delivery_at as string | null) ?? null,
+        recipientEcho: (row.recipient_echo as string | null) ?? null,
+        recipientEchoAt: (row.recipient_echo_at as string | null) ?? null,
       },
       pages,
       events,
@@ -672,6 +702,8 @@ class SupabaseLetterRepository implements LetterRepository {
       openedAt: null,
       revokedAt: null,
       scheduledDeliveryAt: null,
+      recipientEcho: null,
+      recipientEchoAt: null,
     };
   }
 
@@ -950,6 +982,10 @@ class SupabaseLetterRepository implements LetterRepository {
       p_ordered_page_ids: orderedPageIds,
     });
     if (error) throw new Error(error.message);
+  }
+
+  async saveLocalRecipientEcho(): Promise<void> {
+    // Handled via send-letter-echo Edge Function in Supabase mode
   }
 }
 

@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### The Quiet Desk — Hold-to-Seal, Custom Occasion Tags, Twine Bundles & One-Shot Echo (2026-12-25)
+#### Added
+- **Hold-to-seal wax stamp** (`src/features/envelope/HoldToSealButton.tsx`): physical `1.2s` press-and-hold brass ring fill on Step 4 of the sealing ritual with accessible keyboard/reduced-motion/tap fallback.
+- **Custom occasion tags & optional blank keepsake note:** senders can tag letters with any custom event (e.g., *Durga Puja*, *Christmas*, *Annual Fest*) and optionally add a short plain note about a tucked keepsake (`keepsakeNote` / `eventTag` on `EnvelopeConfig`, zero preset taglines).
+- **Seasonal volumes, occasion grouping & twine-tied bundles** (`src/domain/volumes.ts`, `KeepsakeBoxPage.tsx`, `MyLettersPage.tsx`): organize letters by calendar season (*Winter 2026*, *Autumn 2026*), custom occasion tags, or person (stacked twine-tied bundles that expand on tap).
+- **Private pencil notes & custom occasion tags inside Keepsake Box:** recipients can annotate kept letters privately (`personalNote` / `eventTag` synced via `saved_keepsakes` with explicit `UPDATE` RLS policy).
+- **Quiet keepsake dish** (`src/components/KeepsakeDish.tsx`) displaying botanicals and wax colors from real letters/keepsakes with zero counters or clutter.
+- **Writer-controlled one-shot recipient echo:** `allowEcho` toggle during packaging (default `true`), `send-letter-echo` Edge Function (atomic `WHERE recipient_echo IS NULL` one-shot guard, `verify_jwt: false`, max 160 chars, uniform `404` on invalid tokens), quiet `Leave a line back` input in `LetterReader`, and read-only display in `LetterDetailsPage`.
+- Plain archival library-stamp colophon in offline `.html` keepsake exports (`src/domain/keepsakeExport.ts`).
+- Supabase migration `supabase/migrations/20261225000002_quiet_desk_story.sql` plus unit tests in `src/domain/__tests__/volumes.test.ts`.
+
 ### Assemble with Care Redesign — Tactile Workbench, Puzzle Locks & Keepsake Box (2026-12-25)
 #### Changed
 - Retired Phaser 3 and the legacy pixel-art village (`src/features/village/`, `EnvelopeOpeningSequence.tsx`), removing ~1.5 MB from optional chunks and keeping the PWA precache fast (`814.68 KiB` with zero chunk warnings).

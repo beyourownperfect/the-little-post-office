@@ -42,6 +42,9 @@ export interface PublicEnvelopeData {
   sealTheme: EnvelopeConfig['sealTheme'];
   atmosphere: AtmosphereId;
   keepsake: KeepsakeId;
+  keepsakeNote: string | null;
+  eventTag: string | null;
+  allowEcho: boolean;
   psNote: string | null;
   senderDisplayName: string;
   recipientDisplayName: string;
@@ -56,6 +59,7 @@ export interface ResolvedDeliveryReady {
   letter: {
     title: string | null;
     allowDownload: boolean;
+    hasEcho?: boolean;
     pageCount: number;
     pages: Array<{
       order: number;
@@ -195,6 +199,9 @@ export async function getEnvelope(letterId: string): Promise<EnvelopeConfig> {
     sealTheme: data.seal_theme,
     atmosphere: data.atmosphere ?? 'winter_hearth',
     keepsake: data.keepsake ?? 'dried_orange',
+    keepsakeNote: data.keepsake_note ?? null,
+    eventTag: data.event_tag ?? null,
+    allowEcho: data.allow_echo !== false,
     psNote: data.ps_note ?? null,
     senderDisplayName: data.sender_display_name ?? '',
     recipientDisplayName: data.recipient_display_name ?? '',
@@ -225,6 +232,9 @@ export async function saveEnvelope(
       seal_theme: validated.sealTheme,
       atmosphere: validated.atmosphere,
       keepsake: validated.keepsake,
+      keepsake_note: validated.keepsakeNote || null,
+      event_tag: validated.eventTag || null,
+      allow_echo: validated.allowEcho,
       ps_note: validated.psNote || null,
       sender_display_name: validated.senderDisplayName,
       recipient_display_name: validated.recipientDisplayName,
@@ -439,6 +449,9 @@ export async function resolveDelivery(token: string): Promise<ResolvedDeliveryRe
       sealTheme: envelope.sealTheme,
       atmosphere: envelope.atmosphere,
       keepsake: envelope.keepsake,
+      keepsakeNote: null,
+      eventTag: envelope.eventTag ?? null,
+      allowEcho: envelope.allowEcho !== false,
       psNote: null,
       senderDisplayName: envelope.senderDisplayName,
       recipientDisplayName: envelope.recipientDisplayName || detail.letter.recipientName,
@@ -480,12 +493,14 @@ export async function resolveDelivery(token: string): Promise<ResolvedDeliveryRe
       lockType: matched.lockType ?? 'none',
       envelope: {
         ...publicEnvelope,
+        keepsakeNote: envelope.keepsakeNote ?? null,
         psNote: envelope.psNote,
         messageNote: detail.letter.messageNote,
       },
       letter: {
         title: detail.letter.title,
         allowDownload: detail.letter.allowDownload,
+        hasEcho: Boolean(detail.letter.recipientEcho),
         pageCount: detail.pages.length,
         pages: detail.pages.map((p) => ({
           order: p.pageOrder,
@@ -575,6 +590,9 @@ export async function unlockDelivery(token: string, secret: string): Promise<Unl
           sealTheme: envelope.sealTheme,
           atmosphere: envelope.atmosphere,
           keepsake: envelope.keepsake,
+          keepsakeNote: envelope.keepsakeNote ?? null,
+          eventTag: envelope.eventTag ?? null,
+          allowEcho: envelope.allowEcho !== false,
           psNote: envelope.psNote,
           senderDisplayName: envelope.senderDisplayName,
           recipientDisplayName: envelope.recipientDisplayName || detail.letter.recipientName,
@@ -584,6 +602,7 @@ export async function unlockDelivery(token: string, secret: string): Promise<Unl
         letter: {
           title: detail.letter.title,
           allowDownload: detail.letter.allowDownload,
+          hasEcho: Boolean(detail.letter.recipientEcho),
           pageCount: detail.pages.length,
           pages: detail.pages.map((p) => ({
             order: p.pageOrder,
@@ -649,4 +668,59 @@ export async function recordLetterReadEvent(token: string): Promise<void> {
     referrerPolicy: 'no-referrer',
     cache: 'no-store',
   }).catch(() => {});
+}
+
+export async function sendLetterEcho(
+  token: string,
+  message: string,
+): Promise<{ ok: true; sentAt: string } | { ok: false; error: string }> {
+  const trimmed = message.trim();
+  if (!trimmed || trimmed.length > 160) {
+    return { ok: false, error: 'Write a short note (up to 160 characters).' };
+  }
+  if (!isValidTokenFormat(token)) {
+    return { ok: false, error: 'This letter link is unavailable.' };
+  }
+
+  if (APP_CONFIG.mode === 'local') {
+    const tokenHash = await hashDeliveryToken(token);
+    const allKeys = await keys<string>(linkStore);
+    for (const k of allKeys) {
+      const row = await get<LocalLinkRow>(k, linkStore);
+      if (row && row.secureTokenHash === tokenHash && !row.revokedAt) {
+        const repo = getLetterRepository();
+        const detail = await repo.getLetter(row.letterId);
+        if (!detail || detail.letter.revokedAt) {
+          return { ok: false, error: 'This letter is unavailable.' };
+        }
+        const env = await getEnvelope(row.letterId);
+        if (env.allowEcho === false) {
+          return { ok: false, error: 'Notes back are turned off for this letter.' };
+        }
+        if (detail.letter.recipientEcho) {
+          return { ok: false, error: 'A note back has already been sent.' };
+        }
+        const sentAt = new Date().toISOString();
+        await repo.saveLocalRecipientEcho(row.letterId, trimmed, sentAt);
+        return { ok: true, sentAt };
+      }
+    }
+    return { ok: false, error: 'This letter is unavailable.' };
+  }
+
+  const res = await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/send-letter-echo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
+    body: JSON.stringify({ token, message: trimmed }),
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
+
+  if (res.ok) {
+    const json = (await res.json()) as { sentAt?: string };
+    return { ok: true, sentAt: json.sentAt ?? new Date().toISOString() };
+  }
+  if (res.status === 409) return { ok: false, error: 'A note back has already been sent.' };
+  if (res.status === 403) return { ok: false, error: 'Notes back are turned off for this letter.' };
+  return { ok: false, error: 'Could not send note back.' };
 }

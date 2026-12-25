@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { KeepsakeId, SealThemeId } from './envelope';
 
 export const LETTER_STATUSES = ['draft', 'sent', 'opened', 'read', 'revoked'] as const;
 export type LetterStatus = (typeof LETTER_STATUSES)[number];
@@ -47,6 +48,11 @@ export interface LetterSummary {
   openedAt: string | null;
   revokedAt: string | null;
   scheduledDeliveryAt: string | null;
+  recipientEcho?: string | null;
+  recipientEchoAt?: string | null;
+  eventTag?: string | null;
+  keepsake?: KeepsakeId;
+  sealTheme?: SealThemeId;
 }
 
 export interface LetterEvent {

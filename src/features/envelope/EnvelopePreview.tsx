@@ -156,6 +156,18 @@ export function EnvelopePreview({
                   FROM: {envelope.senderDisplayName}
                 </p>
               )}
+              {envelope.eventTag && (
+                <span
+                  className="inline-block rounded-[3px] border px-1.5 py-0.5 font-mono-meta text-[9px] uppercase tracking-[0.12em]"
+                  style={{
+                    borderColor: theme.isDark ? 'rgba(229,195,120,0.65)' : 'rgba(150,30,38,0.55)',
+                    color: theme.isDark ? '#e5c378' : '#961e26',
+                    backgroundColor: theme.isDark ? 'rgba(14,38,29,0.45)' : 'rgba(255,250,240,0.85)',
+                  }}
+                >
+                  {envelope.eventTag}
+                </span>
+              )}
             </div>
 
             {/* Stamp + circular postmark cancellation */}

@@ -8,6 +8,7 @@ vi.mock('../../../services/keepsakeService', () => ({
   isKeepsakeSaved: vi.fn().mockResolvedValue(false),
   saveToKeepsakeBox: vi.fn().mockResolvedValue(undefined),
 }));
+import { HoldToSealButton } from '../../envelope/HoldToSealButton';
 import type { ResolvedDeliveryPayload } from '../../../services/deliveryService';
 import { SampleParcelDemo } from '../../desk-opening/SampleParcelDemo';
 import { BrassDialLock } from '../../puzzle-lock/BrassDialLock';
@@ -121,5 +122,35 @@ describe('LetterReader', () => {
     );
     expect(screen.queryByRole('button', { name: /Download/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save offline backup/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the one-shot echo box only when allowEcho is enabled and shareToken is present', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <LetterReader shareToken={'a'.repeat(43)} payload={samplePayload} onFoldBack={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText(/Leave a line back/i)).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <LetterReader
+          shareToken={'a'.repeat(43)}
+          payload={{ ...samplePayload, envelope: { ...samplePayload.envelope, allowEcho: false } }}
+          onFoldBack={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByLabelText(/Leave a line back/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('HoldToSealButton', () => {
+  it('seals via the accessible tap fallback', () => {
+    const onSealed = vi.fn();
+    render(<HoldToSealButton sealTheme="oxblood_quill" onSealed={onSealed} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tap instead to seal/i }));
+    expect(onSealed).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Sealed.')).toBeInTheDocument();
   });
 });

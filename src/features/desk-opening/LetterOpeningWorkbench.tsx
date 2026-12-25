@@ -98,6 +98,18 @@ export function LetterOpeningWorkbench({
             ? `For ${envelope.recipientDisplayName}`
             : 'A handwritten letter awaits'}
         </h1>
+        {(envelope.eventTag || (step === 'keepsake' && envelope.keepsakeNote)) && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {envelope.eventTag && (
+              <span className="rounded-[4px] border border-[#c89a3f]/65 bg-[#0e261d]/75 px-2.5 py-0.5 font-mono-meta text-[10px] uppercase tracking-[0.14em] text-[#f0b95a]">
+                {envelope.eventTag}
+              </span>
+            )}
+            {step === 'keepsake' && envelope.keepsakeNote && (
+              <span className="text-xs italic text-[#e5d9c3]">“{envelope.keepsakeNote}”</span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Walnut Workbench + Side Tool Tray */}

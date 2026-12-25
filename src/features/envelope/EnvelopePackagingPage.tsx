@@ -26,6 +26,7 @@ import { getEnvelope, saveEnvelope } from '../../services/deliveryService';
 import { getLetterRepository } from '../../services/letterRepository';
 import { useAuth } from '../auth/AuthContext';
 import { EnvelopePreview } from './EnvelopePreview';
+import { HoldToSealButton } from './HoldToSealButton';
 
 type SealStage = 'edit' | 'fold' | 'stamp' | 'postmark' | 'wax';
 
@@ -221,9 +222,9 @@ export function EnvelopePackagingPage() {
       },
       wax: {
         kicker: 'Step 4 of 4 · Final Seal',
-        heading: 'Pour & press the wax seal',
-        desc: 'Seal the flap with warm wax and finish preparing your share link.',
-        cta: saving ? 'Sealing…' : 'Press wax seal & finish',
+        heading: 'Seal the envelope',
+        desc: 'Press and hold the wax stamp to close this letter.',
+        cta: saving ? 'Sealing…' : 'Seal',
       },
     };
     const info = stageCopy[sealStage];
@@ -252,10 +253,18 @@ export function EnvelopePackagingPage() {
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Button size="lg" disabled={saving} onClick={advanceRitual}>
-                {info.cta}
-              </Button>
+            <div className="flex flex-col items-center gap-3 pt-1">
+              {sealStage === 'wax' ? (
+                <HoldToSealButton
+                  sealTheme={envelope.sealTheme}
+                  disabled={saving}
+                  onSealed={advanceRitual}
+                />
+              ) : (
+                <Button size="lg" disabled={saving} onClick={advanceRitual}>
+                  {info.cta}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -389,6 +398,24 @@ export function EnvelopePackagingPage() {
                 );
               })}
             </div>
+            {envelope.keepsake !== 'none' && (
+              <div>
+                <label htmlFor="env-keepsake-note" className="block text-xs font-medium text-[#1c1b18] mb-1">
+                  Note about this <span className="font-normal text-[#5c4e3c]">(optional)</span>
+                </label>
+                <input
+                  id="env-keepsake-note"
+                  type="text"
+                  maxLength={80}
+                  value={envelope.keepsakeNote ?? ''}
+                  onChange={(e) =>
+                    setEnvelope((prev) => ({ ...prev, keepsakeNote: e.target.value || null }))
+                  }
+                  placeholder="Only if you want to say why you put it in"
+                  className="w-full min-h-[40px] rounded-[8px] border border-[#c4a772] bg-[#fffdf8] px-3 text-sm text-[#1c1b18]"
+                />
+              </div>
+            )}
             <div>
               <label htmlFor="env-ps" className="block text-xs font-medium text-[#1c1b18] mb-1">
                 Optional P.S. slip
@@ -611,15 +638,31 @@ export function EnvelopePackagingPage() {
                 />
               </div>
             </div>
-            <div>
-              <label htmlFor="env-date" className="block text-xs font-medium text-[#1c1b18] mb-1">Postmark date</label>
-              <input
-                id="env-date"
-                type="date"
-                value={envelope.displayDate ?? ''}
-                onChange={(e) => setEnvelope((prev) => ({ ...prev, displayDate: e.target.value || null }))}
-                className="w-full min-h-[42px] rounded-[8px] border border-[#c4a772] bg-[#fffdf8] px-3 text-sm text-[#1c1b18]"
-              />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="env-date" className="block text-xs font-medium text-[#1c1b18] mb-1">Postmark date</label>
+                <input
+                  id="env-date"
+                  type="date"
+                  value={envelope.displayDate ?? ''}
+                  onChange={(e) => setEnvelope((prev) => ({ ...prev, displayDate: e.target.value || null }))}
+                  className="w-full min-h-[42px] rounded-[8px] border border-[#c4a772] bg-[#fffdf8] px-3 text-sm text-[#1c1b18]"
+                />
+              </div>
+              <div>
+                <label htmlFor="env-event-tag" className="block text-xs font-medium text-[#1c1b18] mb-1">
+                  Occasion tag <span className="font-normal text-[#5c4e3c]">(optional)</span>
+                </label>
+                <input
+                  id="env-event-tag"
+                  type="text"
+                  maxLength={40}
+                  value={envelope.eventTag ?? ''}
+                  onChange={(e) => setEnvelope((prev) => ({ ...prev, eventTag: e.target.value || null }))}
+                  placeholder="e.g., Durga Puja, Christmas, Annual Fest"
+                  className="w-full min-h-[42px] rounded-[8px] border border-[#c4a772] bg-[#fffdf8] px-3 text-sm text-[#1c1b18]"
+                />
+              </div>
             </div>
             <div>
               <label htmlFor="env-note" className="block text-xs font-medium text-[#1c1b18] mb-1">Short delivery note</label>
@@ -644,6 +687,20 @@ export function EnvelopePackagingPage() {
                 Allow recipient to save offline keepsake backup &amp; download pages
                 <span className="block text-xs text-[#5c4e3c]">
                   Only processed vintage pages are shared; raw originals stay private.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={envelope.allowEcho}
+                onChange={(e) => setEnvelope((prev) => ({ ...prev, allowEcho: e.target.checked }))}
+                className="mt-1 h-4 w-4 accent-[#961e26]"
+              />
+              <span className="text-sm text-[#1c1b18]">
+                Allow one short line back after reading
+                <span className="block text-xs text-[#5c4e3c]">
+                  Optional, sent once — no chat thread.
                 </span>
               </span>
             </label>
