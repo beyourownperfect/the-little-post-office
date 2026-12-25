@@ -21,6 +21,58 @@ export const PROCESSING_PRESET_IDS = [
 
 export type ProcessingPresetId = (typeof PROCESSING_PRESET_IDS)[number];
 
+export const PAPER_TEXTURE_IDS = [
+  'none',
+  'parchment',
+  'trifold',
+  'crumpled',
+] as const;
+
+export type PaperTextureId = (typeof PAPER_TEXTURE_IDS)[number];
+
+export interface PaperTextureDefinition {
+  id: PaperTextureId;
+  label: string;
+  description: string;
+  fileName: string | null;
+  defaultIntensity: number;
+}
+
+export const PAPER_TEXTURES: Record<PaperTextureId, PaperTextureDefinition> = {
+  none: {
+    id: 'none',
+    label: 'Smooth',
+    description: 'No photo overlay texture.',
+    fileName: null,
+    defaultIntensity: 0,
+  },
+  parchment: {
+    id: 'parchment',
+    label: 'Aged Parchment',
+    description: 'Toasted edges, tide rings & foxing.',
+    fileName: 'parchment.webp',
+    defaultIntensity: 40,
+  },
+  trifold: {
+    id: 'trifold',
+    label: 'Tri-Fold Cotton',
+    description: 'Horizontal envelope fold creases.',
+    fileName: 'trifold.webp',
+    defaultIntensity: 45,
+  },
+  crumpled: {
+    id: 'crumpled',
+    label: 'Lightly Crumpled',
+    description: 'Soft organic creases & rag grain.',
+    fileName: 'crumpled.webp',
+    defaultIntensity: 42,
+  },
+};
+
+export const PAPER_TEXTURE_LIST: PaperTextureDefinition[] = PAPER_TEXTURE_IDS.map(
+  (id) => PAPER_TEXTURES[id],
+);
+
 export const ProcessingConfigSchema = z.object({
   version: z.literal(1).default(1),
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).default(0),
@@ -32,6 +84,8 @@ export const ProcessingConfigSchema = z.object({
   ]),
   preset: z.enum(PROCESSING_PRESET_IDS).default('warm_ivory'),
   agingIntensity: z.number().min(0).max(100).default(40),
+  texture: z.enum(PAPER_TEXTURE_IDS).default('none'),
+  textureIntensity: z.number().min(0).max(100).default(40),
   readabilityBoost: z.number().min(0).max(100).default(20),
   brightness: z.number().min(-40).max(40).default(0),
   contrast: z.number().min(-30).max(50).default(8),
@@ -143,6 +197,8 @@ export function createDefaultProcessingConfig(): ProcessingConfig {
     ],
     preset: 'warm_ivory',
     agingIntensity: 40,
+    texture: 'none',
+    textureIntensity: 40,
     readabilityBoost: 20,
     brightness: 0,
     contrast: 8,
@@ -161,6 +217,8 @@ export function createOriginalProcessingConfig(): ProcessingConfig {
     ],
     preset: 'original_clean',
     agingIntensity: 0,
+    texture: 'none',
+    textureIntensity: 0,
     readabilityBoost: 0,
     brightness: 0,
     contrast: 0,

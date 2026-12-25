@@ -37,6 +37,10 @@ Guidance for any AI coding agent or contributor working on **The Little Post Off
 - On Windows PowerShell 5.1 environments, avoid bash-only chaining (`&&`/`||`) and check `$LASTEXITCODE`.
 - Never commit `.env` files, personal photographs, or secrets.
 
+## Communication Preferences
+
+- **Proactively flag limitations & edge cases:** Whenever proposing or building a feature, explicitly call out practical trade-offs, technical limitations, mobile/touch ergonomic edge cases (e.g., hit target sizes, zoom/resolution loss, performance, asset weight), and security/privacy gotchas before or as we build so the user stays informed.
+
 ## Verification Commands (Once Phase 1 Is Scaffolded)
 
 - `npm run typecheck`

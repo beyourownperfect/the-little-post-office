@@ -10,10 +10,125 @@ import {
 } from '../domain/page';
 import {
   PAPER_PRESETS,
+  PAPER_TEXTURES,
   isFullFrameQuad,
   type CropQuad,
+  type PaperTextureId,
   type ProcessingConfig,
 } from '../domain/processing';
+
+const textureCache = new Map<PaperTextureId, HTMLImageElement | null>();
+
+/**
+ * Loads a blank WebP paper texture on demand (precached by PWA for first-load offline use).
+ * Does NOT permanently cache load failures so flaky connections recover automatically.
+ */
+export async function loadPaperTextureImage(
+  textureId: PaperTextureId,
+): Promise<HTMLImageElement | null> {
+  if (textureId === 'none') return null;
+  const cached = textureCache.get(textureId);
+  if (cached) return cached;
+
+  const meta = PAPER_TEXTURES[textureId];
+  if (!meta.fileName || typeof Image === 'undefined') return null;
+
+  const url = `${import.meta.env.BASE_URL}textures/${meta.fileName}`;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.decoding = 'async';
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`Could not load texture ${meta.fileName}`));
+      el.src = url;
+    });
+    textureCache.set(textureId, img);
+    return img;
+  } catch {
+    textureCache.delete(textureId);
+    return null;
+  }
+}
+
+export function clearPaperTextureCacheForTests(): void {
+  textureCache.clear();
+}
+
+/**
+ * Draws the portrait 3:4 texture onto an offscreen canvas sized to the target page.
+ * Automatically rotates 90° for landscape pages so toasted edges and folds wrap evenly.
+ */
+function rasterizeTextureForPage(
+  textureImg: HTMLImageElement,
+  targetW: number,
+  targetH: number,
+): Uint8ClampedArray | null {
+  const scratch = document.createElement('canvas');
+  scratch.width = targetW;
+  scratch.height = targetH;
+  const ctx = scratch.getContext('2d');
+  if (!ctx) return null;
+
+  const pageIsLandscape = targetW > targetH;
+  const texIsPortrait = textureImg.naturalHeight > textureImg.naturalWidth;
+
+  if (pageIsLandscape && texIsPortrait) {
+    ctx.save();
+    ctx.translate(targetW / 2, targetH / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(textureImg, -targetH / 2, -targetW / 2, targetH, targetW);
+    ctx.restore();
+  } else {
+    ctx.drawImage(textureImg, 0, 0, targetW, targetH);
+  }
+
+  return ctx.getImageData(0, 0, targetW, targetH).data;
+}
+
+/**
+ * Multiply-blends a real blank paper texture onto bright paper pixels only.
+ * Dark handwritten ink strokes get ~0..0.15 weight so writing remains sharp near dark edges.
+ */
+function applyPaperTextureOverlay(
+  canvas: HTMLCanvasElement,
+  textureImg: HTMLImageElement,
+  intensity: number,
+): void {
+  const strength = Math.min(1, Math.max(0, intensity / 100));
+  if (strength <= 0) return;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const { width, height } = canvas;
+  const texData = rasterizeTextureForPage(textureImg, width, height);
+  if (!texData) return;
+
+  const img = ctx.getImageData(0, 0, width, height);
+  const d = img.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i]!;
+    const g = d[i + 1]!;
+    const b = d[i + 2]!;
+
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    // Ink-preservation mask: protects dark/saturated ink even along toasted parchment borders
+    const paperWeight = Math.min(1, Math.max(0, (lum - 0.25) / 0.55));
+    if (paperWeight <= 0.01) continue;
+
+    const w = strength * paperWeight;
+    const tr = texData[i]! / 255;
+    const tg = texData[i + 1]! / 255;
+    const tb = texData[i + 2]! / 255;
+
+    d[i] = Math.min(255, Math.max(0, Math.round(r * (1 - w) + r * tr * w)));
+    d[i + 1] = Math.min(255, Math.max(0, Math.round(g * (1 - w) + g * tg * w)));
+    d[i + 2] = Math.min(255, Math.max(0, Math.round(b * (1 - w) + b * tb * w)));
+  }
+
+  ctx.putImageData(img, 0, 0);
+}
 
 /**
  * Decodes an image Blob respecting EXIF orientation via native browser APIs.
@@ -355,16 +470,39 @@ export interface RenderedPageResult {
 
 /**
  * Renders a full processed page (non-destructively) from the normalized original canvas.
+ * Pass a preloaded textureImg to composite real blank paper textures synchronously.
  */
 export function renderProcessedCanvas(
   normalizedOriginal: HTMLCanvasElement,
   config: ProcessingConfig,
   maxLongEdge = MAX_PROCESSED_LONG_EDGE,
+  textureImg?: HTMLImageElement | null,
 ): HTMLCanvasElement {
   const rotated = rotateCanvas(normalizedOriginal, config.rotation);
   const warped = warpPerspective(rotated, config.cropQuad, maxLongEdge);
   applyPaperTreatment(warped, config);
+  if (textureImg && config.texture !== 'none' && config.textureIntensity > 0) {
+    applyPaperTextureOverlay(warped, textureImg, config.textureIntensity);
+  }
   return warped;
+}
+
+/**
+ * Async variant that lazy-loads the selected WebP paper texture on demand
+ * and rotates it automatically for landscape pages.
+ */
+export async function renderProcessedCanvasAsync(
+  normalizedOriginal: HTMLCanvasElement,
+  config: ProcessingConfig,
+  maxLongEdge = MAX_PROCESSED_LONG_EDGE,
+  onTextureMissing?: () => void,
+): Promise<HTMLCanvasElement> {
+  let textureImg: HTMLImageElement | null = null;
+  if (config.texture !== 'none' && config.textureIntensity > 0) {
+    textureImg = await loadPaperTextureImage(config.texture);
+    if (!textureImg) onTextureMissing?.();
+  }
+  return renderProcessedCanvas(normalizedOriginal, config, maxLongEdge, textureImg);
 }
 
 export async function processOriginalBlob(
@@ -375,7 +513,7 @@ export async function processOriginalBlob(
   const normalized = await decodeImageNormalized(originalBlob);
   const originalWidth = normalized.width;
   const originalHeight = normalized.height;
-  const processedCanvas = renderProcessedCanvas(normalized, config, maxLongEdge);
+  const processedCanvas = await renderProcessedCanvasAsync(normalized, config, maxLongEdge);
   const { blob, mimeType } = await canvasToCleanBlob(processedCanvas);
   return {
     canvas: processedCanvas,

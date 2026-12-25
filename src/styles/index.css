@@ -59,9 +59,11 @@
 .paper-surface {
   background-color: var(--color-parchment);
   background-image:
-    linear-gradient(180deg, rgba(255, 252, 242, 0.78) 0%, rgba(238, 221, 185, 0.5) 100%),
-    radial-gradient(rgba(120, 83, 44, 0.048) 0.6px, transparent 0.6px);
-  background-size: auto, 12px 12px;
+    linear-gradient(180deg, rgba(251, 243, 226, 0.72) 0%, rgba(242, 226, 194, 0.68) 100%),
+    var(--paper-texture-parchment, none);
+  background-size: 100% 100%, cover;
+  background-position: center, center;
+  background-repeat: no-repeat, no-repeat;
   color: var(--color-ink);
   border: 1.5px solid var(--color-vellum-edge);
   box-shadow: var(--shadow-paper);

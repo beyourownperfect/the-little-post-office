@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### Real Paper Textures — Parchment, Tri-Fold & Crumpled Overlays (2026-12-25)
+#### Added
+- Added 3 lightweight blank WebP paper textures in `public/textures/` (`parchment.webp` `43 kB`, `trifold.webp` `9 kB`, `crumpled.webp` `25 kB` — `78 kB` total), precached by Workbox (`globPatterns` includes `webp`) for instant first-load offline use alongside `CacheFirst`.
+- Added ink-preserving multiply-blend paper texture overlay in `src/services/imagePipeline.ts` (auto-rotates `90°` on landscape pages, protects dark/colored handwriting via luminance masking, defaults to `none` for legacy configs).
+- Added texture selector thumbnails and intensity slider in `src/features/image-processor/ProcessPageEditor.tsx` with graceful offline fallback notice and automatic retry (no negative-caching on transient load failures).
+- Applied subtle parchment backdrop via subpath-safe CSS variable (`--paper-texture-parchment` in `src/main.tsx` and `.paper-surface` in `src/styles/index.css`) and embedded inline `parchment.webp` data URI inside offline archival `.html` exports (`src/domain/keepsakeExport.ts`).
+- Split `lucide-react` and `zod` into `ui-vendor` chunk in `vite.config.ts` to eliminate the >500 kB raw bundle notice.
+- Added unit tests in `src/services/__tests__/imagePipeline.test.ts` and texture config tests in `src/domain/__tests__/processing.test.ts`.
+
 ### The Quiet Desk — Hold-to-Seal, Custom Occasion Tags, Twine Bundles & One-Shot Echo (2026-12-25)
 #### Added
 - **Hold-to-seal wax stamp** (`src/features/envelope/HoldToSealButton.tsx`): physical `1.2s` press-and-hold brass ring fill on Step 4 of the sealing ritual with accessible keyboard/reduced-motion/tap fallback.

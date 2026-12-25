@@ -41,7 +41,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webp}'],
         navigateFallbackDenylist: [/^\/l\//],
         runtimeCaching: [
           {
@@ -51,6 +51,17 @@ export default defineConfig({
           {
             urlPattern: /\/l\/.*/i,
             handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: /\/textures\/.*\.webp$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'paper-textures',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
           },
         ],
       },
@@ -62,6 +73,7 @@ export default defineConfig({
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'supabase-vendor': ['@supabase/supabase-js'],
+          'ui-vendor': ['lucide-react', 'zod'],
         },
       },
     },

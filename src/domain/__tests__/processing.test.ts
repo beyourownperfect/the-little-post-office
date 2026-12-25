@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ProcessingConfigSchema,
   clampPoint,
   createDefaultProcessingConfig,
   createHistory,
@@ -17,10 +18,20 @@ describe('processing config & quad helpers', () => {
     const def = createDefaultProcessingConfig();
     const orig = createOriginalProcessingConfig();
     expect(def.preset).toBe('warm_ivory');
+    expect(def.texture).toBe('none');
+    expect(def.textureIntensity).toBe(40);
     expect(isFullFrameQuad(def.cropQuad)).toBe(true);
     expect(orig.preset).toBe('original_clean');
     expect(orig.agingIntensity).toBe(0);
+    expect(orig.texture).toBe('none');
+    expect(orig.textureIntensity).toBe(0);
     expect(orig.readabilityBoost).toBe(0);
+  });
+
+  it('defaults missing texture fields when parsing legacy saved configs', () => {
+    const parsed = ProcessingConfigSchema.parse({ preset: 'aged_parchment', agingIntensity: 55 });
+    expect(parsed.texture).toBe('none');
+    expect(parsed.textureIntensity).toBe(40);
   });
 
   it('clamps points into normalized [0, 1] space', () => {

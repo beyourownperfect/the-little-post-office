@@ -20,6 +20,8 @@ import {
   FULL_FRAME_QUAD,
   PAPER_PRESETS,
   PAPER_PRESET_LIST,
+  PAPER_TEXTURES,
+  PAPER_TEXTURE_LIST,
   configsEqual,
   createHistory,
   createOriginalProcessingConfig,
@@ -29,13 +31,14 @@ import {
   undoHistory,
   type CropQuad,
   type HistoryState,
+  type PaperTextureId,
   type ProcessingConfig,
   type ProcessingPresetId,
 } from '../../domain/processing';
 import {
   canvasToCleanBlob,
   decodeImageNormalized,
-  renderProcessedCanvas,
+  renderProcessedCanvasAsync,
   rotateCanvas,
 } from '../../services/imagePipeline';
 import { getLetterRepository } from '../../services/letterRepository';
@@ -150,25 +153,37 @@ export function ProcessPageEditor() {
     };
   }, [originalCanvas, rotation]);
 
-  // Render live processed preview (fast downscaled canvas)
+  // Render live processed preview (fast downscaled canvas + lazy paper texture)
   useEffect(() => {
     if (!originalCanvas || !config || mode !== 'finish') return;
     let active = true;
     const timer = window.setTimeout(() => {
-      try {
-        const rendered = renderProcessedCanvas(originalCanvas, config, PREVIEW_MAX_EDGE);
-        void canvasToCleanBlob(rendered, 0.86).then(({ blob }) => {
+      void (async () => {
+        try {
+          let textureMissing = false;
+          const rendered = await renderProcessedCanvasAsync(
+            originalCanvas,
+            config,
+            PREVIEW_MAX_EDGE,
+            () => {
+              textureMissing = true;
+            },
+          );
+          const { blob } = await canvasToCleanBlob(rendered, 0.86);
           if (!active) return;
           const nextUrl = URL.createObjectURL(blob);
           if (processedUrlRef.current) URL.revokeObjectURL(processedUrlRef.current);
           processedUrlRef.current = nextUrl;
           setProcessedPreviewUrl(nextUrl);
-        });
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : 'Preview rendering failed.');
+          if (textureMissing) {
+            setNotice('Paper texture could not load offline — showing smooth tone until reconnected.');
+          }
+        } catch (err) {
+          if (active) {
+            setError(err instanceof Error ? err.message : 'Preview rendering failed.');
+          }
         }
-      }
+      })();
     }, 60);
 
     return () => {
@@ -195,6 +210,16 @@ export function ProcessPageEditor() {
       ...config,
       preset: presetId,
       agingIntensity: preset.defaultAging,
+    });
+  }
+
+  function handleTextureSelect(textureId: PaperTextureId) {
+    if (!config) return;
+    const meta = PAPER_TEXTURES[textureId];
+    commitConfig({
+      ...config,
+      texture: textureId,
+      textureIntensity: textureId === 'none' ? 0 : config.textureIntensity || meta.defaultIntensity,
     });
   }
 
@@ -266,7 +291,7 @@ export function ProcessPageEditor() {
     setSaving(true);
     setError(null);
     try {
-      const rendered = renderProcessedCanvas(originalCanvas, config, MAX_PROCESSED_LONG_EDGE);
+      const rendered = await renderProcessedCanvasAsync(originalCanvas, config, MAX_PROCESSED_LONG_EDGE);
       const { blob } = await canvasToCleanBlob(rendered, 0.88);
       await getLetterRepository().updatePageProcessing({
         letterId,
@@ -512,6 +537,55 @@ export function ProcessPageEditor() {
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="space-y-3 border-t border-[var(--color-linen)] pt-5">
+                <h2 className="text-lg font-medium text-[var(--color-ink)]">Paper texture</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {PAPER_TEXTURE_LIST.map((tex) => {
+                    const selected = config.texture === tex.id;
+                    const thumbUrl = tex.fileName
+                      ? `${import.meta.env.BASE_URL}textures/${tex.fileName}`
+                      : null;
+                    return (
+                      <button
+                        key={tex.id}
+                        type="button"
+                        onClick={() => handleTextureSelect(tex.id)}
+                        className={`flex flex-col gap-1.5 rounded-[10px] border p-2 text-left transition-colors cursor-pointer ${
+                          selected
+                            ? 'border-[var(--color-terracotta)] bg-[var(--color-parchment)]'
+                            : 'border-[var(--color-linen)] bg-[#fffdf9] hover:bg-[var(--color-ivory)]'
+                        }`}
+                      >
+                        <span
+                          className="block h-10 w-full rounded-[6px] border border-[#8b6d52]/30 bg-[#fbf3e2] bg-cover bg-center"
+                          style={thumbUrl ? { backgroundImage: `url("${thumbUrl}")` } : undefined}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          <span className="block text-xs font-medium text-[var(--color-ink)]">
+                            {tex.label}
+                          </span>
+                          <span className="block text-[10px] leading-snug text-[var(--color-ink-muted)]">
+                            {tex.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {config.texture !== 'none' && (
+                  <SliderField
+                    id="texture-intensity-slider"
+                    label="Texture intensity"
+                    hint="Applied only to paper areas so ink stays sharp; auto-rotates on landscape pages."
+                    value={config.textureIntensity}
+                    min={0}
+                    max={100}
+                    onChange={(v) => updateField('textureIntensity', v)}
+                  />
+                )}
               </div>
 
               <div className="space-y-4 border-t border-[var(--color-linen)] pt-5">
