@@ -23,4 +23,11 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // The 3D scenes and puzzles: plain modules, typed for the rest of the app by the .d.ts beside each one
+    extends: [js.configs.recommended],
+    files: ['src/scenes/**/*.js'],
+    languageOptions: { ecmaVersion: 2022, globals: globals.browser },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': ['error', { args: 'none' }] },
+  },
 );

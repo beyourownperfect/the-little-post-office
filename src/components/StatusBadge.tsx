@@ -11,7 +11,7 @@ const STATUS_STYLES: Record<LetterStatus, string> = {
 export function StatusBadge({ status }: { status: LetterStatus }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium tracking-wide font-mono-meta ${STATUS_STYLES[status]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-medium font-semibold ${STATUS_STYLES[status]}`}
     >
       {STATUS_LABELS[status]}
     </span>

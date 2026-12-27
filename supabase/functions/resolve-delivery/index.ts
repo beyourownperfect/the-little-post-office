@@ -1,13 +1,15 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { corsHeaders, isValidToken, jsonResponse, sha256Hex } from '../_shared/crypto.ts';
+import { SIGNED_URL_TTL_SECONDS, signLetterPages } from '../_shared/pages.ts';
 
-const SIGNED_URL_TTL_SECONDS = 1800;
 const OPEN_DEDUPE_WINDOW_MS = 5 * 60 * 1000;
 
 /**
  * Unauthenticated recipient resolver.
  * - If scheduled_delivery_at is in the future -> returns { state: 'in_transit', unlocksAt, envelope } (NO images).
- * - If locked with dial_code/word_cipher -> returns { state: 'locked', lockType, lockHint, envelope } (NO images, NO note, NO title).
+ * - If the link has one of the retired secret locks -> returns { state: 'locked', envelope } (NO images, NO note, NO title).
+ * - Send { record: false } to skip open tracking (sender preview, image renewal). It never skips a gate.
+ * - A server fault returns 503 try_again, never the 404 that means the letter is gone.
  * - Otherwise -> returns { state: 'ready', envelope, letter (with 30-min signed processed image URLs) }.
  */
 Deno.serve(async (req) => {
@@ -24,7 +26,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'server_misconfigured' }, 500);
   }
 
-  let body: { token?: unknown };
+  let body: { token?: unknown; record?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -38,12 +40,13 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceKey);
   const tokenHash = await sha256Hex(body.token);
 
-  const { data: link } = await admin
+  const { data: link, error: linkErr } = await admin
     .from('delivery_links')
-    .select('id, letter_id, lock_type, lock_hint, locked_until, expires_at, revoked_at, last_accessed_at')
+    .select('id, letter_id, lock_type, expires_at, revoked_at, last_accessed_at')
     .eq('secure_token_hash', tokenHash)
     .maybeSingle();
 
+  if (linkErr) return jsonResponse({ error: 'try_again' }, 503);
   if (!link || link.revoked_at) {
     return jsonResponse({ error: 'letter_unavailable' }, 404);
   }
@@ -51,31 +54,29 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'letter_unavailable' }, 404);
   }
 
-  const { data: letter } = await admin
+  const { data: letter, error: letterErr } = await admin
     .from('letters')
-    .select('id, title, message_note, status, allow_download, opened_at, revoked_at, scheduled_delivery_at, recipient_echo')
+    .select('id, sender_id, title, message_note, status, allow_download, opened_at, revoked_at, scheduled_delivery_at, recipient_echo')
     .eq('id', link.letter_id)
     .maybeSingle();
 
+  if (letterErr) return jsonResponse({ error: 'try_again' }, 503);
   if (!letter || letter.revoked_at || letter.status === 'draft' || letter.status === 'revoked') {
     return jsonResponse({ error: 'letter_unavailable' }, 404);
   }
 
-  const { data: envelope } = await admin
+  const { data: envelope, error: envelopeErr } = await admin
     .from('envelopes')
     .select(
-      'envelope_theme, stamp_theme, seal_theme, atmosphere, keepsake, keepsake_note, event_tag, allow_echo, ps_note, sender_display_name, recipient_display_name, display_date',
+      'stamp_theme, event_tag, allow_echo, ps_note, sender_display_name, recipient_display_name, display_date, desk',
     )
     .eq('letter_id', letter.id)
     .maybeSingle();
 
+  if (envelopeErr) return jsonResponse({ error: 'try_again' }, 503);
+
   const publicEnvelope = {
-    envelopeTheme: envelope?.envelope_theme ?? 'par_avion_airmail',
-    stampTheme: envelope?.stamp_theme ?? 'post_quill',
-    sealTheme: envelope?.seal_theme ?? 'oxblood_quill',
-    atmosphere: envelope?.atmosphere ?? 'winter_hearth',
-    keepsake: envelope?.keepsake ?? 'dried_orange',
-    keepsakeNote: null as string | null,
+    stampTheme: envelope?.stamp_theme ?? 'peacock_mitrata',
     eventTag: envelope?.event_tag ?? null,
     allowEcho: envelope?.allow_echo !== false,
     psNote: null as string | null,
@@ -94,55 +95,35 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Gate 2: Server-verified puzzle lock (dial_code / word_cipher)
+  // Gate 2: a code or word lock, which can no longer be made or solved. Nothing inside is sent.
   const lockType = link.lock_type ?? 'none';
   if (lockType === 'dial_code' || lockType === 'word_cipher') {
-    const lockedUntilMs = link.locked_until ? new Date(link.locked_until).getTime() : 0;
-    const retryAfterSeconds = lockedUntilMs > Date.now() ? Math.ceil((lockedUntilMs - Date.now()) / 1000) : 0;
-    return jsonResponse({
-      state: 'locked',
-      lockType,
-      lockHint: link.lock_hint ?? '',
-      retryAfterSeconds,
-      envelope: publicEnvelope,
-    });
+    return jsonResponse({ state: 'locked', envelope: publicEnvelope });
   }
 
-  // Gate 3: Ready (none or client-side seal_jigsaw)
-  const { data: pages } = await admin
-    .from('letter_pages')
-    .select('page_order, processed_image_path, image_metadata')
-    .eq('letter_id', letter.id)
-    .order('page_order', { ascending: true });
-
-  const signedPages = [];
-  for (const p of pages ?? []) {
-    const { data: signed } = await admin.storage
-      .from('letter-pages')
-      .createSignedUrl(p.processed_image_path, SIGNED_URL_TTL_SECONDS);
-    if (!signed?.signedUrl) continue;
-    const meta = (p.image_metadata ?? {}) as { processedWidth?: number; processedHeight?: number };
-    signedPages.push({
-      order: p.page_order,
-      url: signed.signedUrl,
-      width: meta.processedWidth ?? 1200,
-      height: meta.processedHeight ?? 1600,
-    });
+  // Gate 3: Ready (none, or a puzzle that is played in the browser and holds no secret)
+  let signed;
+  try {
+    signed = await signLetterPages(admin, letter);
+  } catch {
+    return jsonResponse({ error: 'try_again' }, 503);
   }
 
-  const now = new Date().toISOString();
-  await admin.from('delivery_links').update({ last_accessed_at: now }).eq('id', link.id);
-  if (letter.status === 'sent') {
-    await admin
-      .from('letters')
-      .update({ status: 'opened', opened_at: letter.opened_at ?? now })
-      .eq('id', letter.id);
-  }
-  const shouldLogOpen =
-    !link.last_accessed_at ||
-    Date.now() - new Date(link.last_accessed_at).getTime() > OPEN_DEDUPE_WINDOW_MS;
-  if (shouldLogOpen) {
-    await admin.from('letter_events').insert({ letter_id: letter.id, event_type: 'opened' });
+  if (body.record !== false) {
+    const now = new Date().toISOString();
+    await admin.from('delivery_links').update({ last_accessed_at: now }).eq('id', link.id);
+    if (letter.status === 'sent') {
+      await admin
+        .from('letters')
+        .update({ status: 'opened', opened_at: letter.opened_at ?? now })
+        .eq('id', letter.id);
+    }
+    const shouldLogOpen =
+      !link.last_accessed_at ||
+      Date.now() - new Date(link.last_accessed_at).getTime() > OPEN_DEDUPE_WINDOW_MS;
+    if (shouldLogOpen) {
+      await admin.from('letter_events').insert({ letter_id: letter.id, event_type: 'opened' });
+    }
   }
 
   return jsonResponse({
@@ -150,16 +131,17 @@ Deno.serve(async (req) => {
     lockType,
     envelope: {
       ...publicEnvelope,
-      keepsakeNote: envelope?.keepsake_note ?? null,
-      psNote: envelope?.ps_note ?? null,
+        psNote: envelope?.ps_note ?? null,
+      desk: envelope?.desk ?? null,
       messageNote: letter.message_note ?? null,
     },
     letter: {
       title: letter.title ?? null,
       allowDownload: Boolean(letter.allow_download),
       hasEcho: Boolean(letter.recipient_echo),
-      pageCount: signedPages.length,
-      pages: signedPages,
+      pageCount: signed.pages.length,
+      pages: signed.pages,
+      photos: signed.photos,
     },
     expiresAt: new Date(Date.now() + SIGNED_URL_TTL_SECONDS * 1000).toISOString(),
   });

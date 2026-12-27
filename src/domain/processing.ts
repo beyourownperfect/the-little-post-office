@@ -298,3 +298,44 @@ export function redoHistory<T>(history: HistoryState<T>): HistoryState<T> {
 export function configsEqual(a: ProcessingConfig, b: ProcessingConfig): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
+
+export type CropAspectPreset = 'free' | 'portrait' | 'landscape' | 'square';
+
+/**
+ * Computes the largest centered rectangular crop quad matching targetRatio
+ * (real-world width / height) inside an image of dimensions (imageW × imageH).
+ */
+export function computeAspectQuad(
+  imageW: number,
+  imageH: number,
+  preset: CropAspectPreset,
+): CropQuad {
+  if (preset === 'free' || imageW <= 0 || imageH <= 0) {
+    return [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 },
+    ];
+  }
+  const targetRatio = preset === 'portrait' ? 3 / 4 : preset === 'landscape' ? 4 / 3 : 1;
+  const currentRatio = imageW / imageH;
+
+  let nx = 1;
+  let ny = 1;
+  if (currentRatio > targetRatio) {
+    // Image is wider than desired crop -> trim left/right evenly
+    nx = targetRatio / currentRatio;
+  } else {
+    // Image is taller than desired crop -> trim top/bottom evenly
+    ny = currentRatio / targetRatio;
+  }
+  const mx = (1 - nx) / 2;
+  const my = (1 - ny) / 2;
+  return [
+    { x: Number(mx.toFixed(4)), y: Number(my.toFixed(4)) },
+    { x: Number((1 - mx).toFixed(4)), y: Number(my.toFixed(4)) },
+    { x: Number((1 - mx).toFixed(4)), y: Number((1 - my).toFixed(4)) },
+    { x: Number(mx.toFixed(4)), y: Number((1 - my).toFixed(4)) },
+  ];
+}

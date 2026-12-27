@@ -44,12 +44,12 @@ export function SettingsPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSave} className="paper-card rounded-[12px] p-5 sm:p-6 space-y-4">
+      <form onSubmit={handleSave} className="paper-card p-5 sm:p-6 space-y-4">
         <div>
           <label htmlFor="settings-email" className="block text-sm font-medium text-[var(--color-ink)] mb-1">
             Signed in as
           </label>
-          <p id="settings-email" className="text-sm font-mono-meta text-[var(--color-ink-muted)]">
+          <p id="settings-email" className="text-sm font-semibold text-[var(--color-ink-muted)]">
             {user?.email}
           </p>
         </div>
@@ -81,15 +81,15 @@ export function SettingsPage() {
         </Button>
       </form>
 
-      <div className="paper-card rounded-[12px] p-5 sm:p-6 space-y-3">
+      <div className="paper-card p-5 sm:p-6 space-y-3">
         <div className="flex items-center gap-2 text-[var(--color-ink)]">
           <ShieldCheck className="h-5 w-5 text-[var(--color-sage)]" aria-hidden="true" />
           <h2 className="text-lg font-medium">Privacy & Storage</h2>
         </div>
         <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
           {isLocalMode
-            ? 'Currently running in local-first browser mode (IndexedDB). Your handwritten photos stay strictly on this device until you connect Supabase.'
-            : 'Connected to Supabase with invite-only passwordless auth, private storage buckets, and automatic EXIF location stripping on processed pages.'}
+            ? 'Test mode: your letters and photos stay in this browser and are not sent anywhere.'
+            : 'Your pages are kept in private storage. Location details are removed from the pages you send.'}
         </p>
         <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">
           No ads, no social feeds, no AI rewriting, and no third-party analytics on your letters.

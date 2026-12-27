@@ -2,11 +2,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import {
   corsHeaders,
   decryptToken,
-  deriveLockSecretHash,
   encryptToken,
   generateToken,
   jsonResponse,
-  normalizeLockSecret,
   sha256Hex,
 } from '../_shared/crypto.ts';
 
@@ -40,8 +38,6 @@ Deno.serve(async (req) => {
     action?: string;
     letterId?: string;
     lockType?: string;
-    lockHint?: string;
-    lockSecret?: string;
     scheduledDeliveryAt?: string | null;
   };
   try {
@@ -66,66 +62,23 @@ Deno.serve(async (req) => {
   if (letterErr || !letter) {
     return jsonResponse({ error: 'not_found' }, 404);
   }
+  const sealed = ['sent', 'opened', 'read'].includes(letter.status);
 
-  if (action === 'get') {
-    const { data: link } = await admin
-      .from('delivery_links')
-      .select(
-        'id, encrypted_token, encrypted_token_iv, lock_type, lock_hint, expires_at, revoked_at, last_accessed_at, created_at',
-      )
-      .eq('letter_id', letterId)
-      .is('revoked_at', null)
-      .maybeSingle();
-
-    if (!link) return jsonResponse({ link: null });
-
-    let token: string | null = null;
-    if (link.encrypted_token && link.encrypted_token_iv && encryptionKey) {
-      token = await decryptToken(link.encrypted_token, link.encrypted_token_iv, encryptionKey);
-    }
-
-    return jsonResponse({
-      link: {
-        id: link.id,
-        token,
-        lockType: link.lock_type ?? 'none',
-        lockHint: link.lock_hint ?? '',
-        expiresAt: link.expires_at,
-        revokedAt: link.revoked_at,
-        lastAccessedAt: link.last_accessed_at,
-        createdAt: link.created_at,
-      },
-    });
-  }
-
-  if (action === 'issue') {
+  /**
+   * Replaces the active link, then marks the letter as sent. If either step fails, the link the
+   * recipient already has is put back, so a failed attempt never leaves the letter unreachable.
+   */
+  async function replaceLink(
+    lock: { lock_type: string; lock_secret_hash?: string | null; lock_secret_salt?: string | null },
+    letterPatch: Record<string, unknown>,
+  ): Promise<Response> {
     const now = new Date().toISOString();
     const { count: pageCount } = await admin
       .from('letter_pages')
       .select('id', { count: 'exact', head: true })
       .eq('letter_id', letterId);
-
     if (!pageCount || pageCount < 1) {
       return jsonResponse({ error: 'add_at_least_one_page' }, 400);
-    }
-
-    const allowedLocks = ['none', 'dial_code', 'word_cipher', 'seal_jigsaw'];
-    const lockType = allowedLocks.includes(body.lockType ?? '') ? body.lockType! : 'none';
-    const lockHint = typeof body.lockHint === 'string' ? body.lockHint.trim().slice(0, 140) : '';
-
-    let lockHash: string | null = null;
-    let lockSalt: string | null = null;
-    if (lockType === 'dial_code' || lockType === 'word_cipher') {
-      const normalized = normalizeLockSecret(lockType, body.lockSecret ?? '');
-      if (
-        (lockType === 'dial_code' && normalized.length !== 4) ||
-        (lockType === 'word_cipher' && (normalized.length < 3 || normalized.length > 10))
-      ) {
-        return jsonResponse({ error: 'invalid_lock_secret' }, 400);
-      }
-      const derived = await deriveLockSecretHash(normalized);
-      lockHash = derived.hash;
-      lockSalt = derived.salt;
     }
 
     const token = generateToken();
@@ -134,11 +87,27 @@ Deno.serve(async (req) => {
       ? await encryptToken(token, encryptionKey)
       : { ciphertext: null, iv: null };
 
-    await admin
+    const { data: previous, error: previousErr } = await admin
       .from('delivery_links')
-      .update({ revoked_at: now })
+      .select('id')
       .eq('letter_id', letterId)
-      .is('revoked_at', null);
+      .is('revoked_at', null)
+      .maybeSingle();
+    if (previousErr) return jsonResponse({ error: 'could_not_issue_link' }, 500);
+
+    const restorePrevious = async () => {
+      if (previous) {
+        await admin.from('delivery_links').update({ revoked_at: null }).eq('id', previous.id);
+      }
+    };
+
+    if (previous) {
+      const { error: retireErr } = await admin
+        .from('delivery_links')
+        .update({ revoked_at: now })
+        .eq('id', previous.id);
+      if (retireErr) return jsonResponse({ error: 'could_not_issue_link' }, 500);
+    }
 
     const { data: inserted, error: insErr } = await admin
       .from('delivery_links')
@@ -147,39 +116,33 @@ Deno.serve(async (req) => {
         secure_token_hash: tokenHash,
         encrypted_token: encrypted.ciphertext,
         encrypted_token_iv: encrypted.iv,
-        lock_type: lockType,
-        lock_hint: lockHint || null,
-        lock_secret_hash: lockHash,
-        lock_secret_salt: lockSalt,
-        failed_unlock_attempts: 0,
-        locked_until: null,
+        ...lock,
         expires_at: null,
       })
-      .select('id, lock_type, lock_hint, expires_at, revoked_at, last_accessed_at, created_at')
+      .select('id, lock_type, expires_at, revoked_at, last_accessed_at, created_at')
       .single();
-
     if (insErr || !inserted) {
+      await restorePrevious();
       return jsonResponse({ error: 'could_not_issue_link' }, 500);
     }
 
-    const isFirstSend = !letter.sent_at;
-    const scheduled =
-      typeof body.scheduledDeliveryAt === 'string' && body.scheduledDeliveryAt.trim().length > 0
-        ? body.scheduledDeliveryAt
-        : null;
-
-    await admin
+    const { error: sealErr } = await admin
       .from('letters')
       .update({
-        status: letter.status === 'draft' || letter.status === 'revoked' ? 'sent' : letter.status,
+        ...letterPatch,
+        status: sealed ? letter.status : 'sent',
         sent_at: letter.sent_at ?? now,
         revoked_at: null,
-        scheduled_delivery_at: scheduled,
       })
       .eq('id', letterId);
+    if (sealErr) {
+      await admin.from('delivery_links').delete().eq('id', inserted.id);
+      await restorePrevious();
+      return jsonResponse({ error: 'could_not_issue_link' }, 500);
+    }
 
     const events = [{ letter_id: letterId, event_type: 'link_issued' }];
-    if (isFirstSend) events.push({ letter_id: letterId, event_type: 'sent' });
+    if (!letter.sent_at) events.push({ letter_id: letterId, event_type: 'sent' });
     await admin.from('letter_events').insert(events);
 
     return jsonResponse({
@@ -187,7 +150,6 @@ Deno.serve(async (req) => {
         id: inserted.id,
         token,
         lockType: inserted.lock_type ?? 'none',
-        lockHint: inserted.lock_hint ?? '',
         expiresAt: inserted.expires_at,
         revokedAt: inserted.revoked_at,
         lastAccessedAt: inserted.last_accessed_at,
@@ -196,18 +158,93 @@ Deno.serve(async (req) => {
     });
   }
 
+  /** The newest link, active or not. Its lock is what the sender last chose. */
+  function latestLink() {
+    return admin
+      .from('delivery_links')
+      .select(
+        'id, encrypted_token, encrypted_token_iv, lock_type, lock_secret_hash, lock_secret_salt, expires_at, revoked_at, last_accessed_at, created_at',
+      )
+      .eq('letter_id', letterId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+  }
+
+  if (action === 'get') {
+    const { data: link, error: linkErr } = await latestLink();
+    if (linkErr) return jsonResponse({ error: 'could_not_load_link' }, 500);
+    if (!link) return jsonResponse({ link: null, lastLock: null });
+
+    const lastLock = { lockType: link.lock_type ?? 'none' };
+    if (link.revoked_at) return jsonResponse({ link: null, lastLock });
+
+    let token: string | null = null;
+    if (link.encrypted_token && link.encrypted_token_iv && encryptionKey) {
+      try {
+        token = await decryptToken(link.encrypted_token, link.encrypted_token_iv, encryptionKey);
+      } catch {
+        token = null; // The encryption key changed. The link still works, it just cannot be shown.
+      }
+    }
+
+    return jsonResponse({
+      link: {
+        id: link.id,
+        token,
+        ...lastLock,
+        expiresAt: link.expires_at,
+        revokedAt: link.revoked_at,
+        lastAccessedAt: link.last_accessed_at,
+        createdAt: link.created_at,
+      },
+      lastLock,
+    });
+  }
+
+  if (action === 'issue') {
+    // A sealed letter already has a link in someone's hands. Replacing it must be asked for.
+    if (sealed) return jsonResponse({ error: 'already_sealed' }, 409);
+
+    const puzzles = ['letter_box', 'music_box'];
+    const lockType = puzzles.includes(body.lockType ?? '') ? body.lockType! : 'none';
+
+    const scheduled =
+      typeof body.scheduledDeliveryAt === 'string' && body.scheduledDeliveryAt.trim().length > 0
+        ? body.scheduledDeliveryAt
+        : null;
+
+    return replaceLink({ lock_type: lockType }, { scheduled_delivery_at: scheduled });
+  }
+
+  if (action === 'rotate') {
+    // A fresh link for the same letter: the puzzle and the delivery time stay as they were.
+    const { data: link, error: linkErr } = await latestLink();
+    if (linkErr) return jsonResponse({ error: 'could_not_load_link' }, 500);
+    if (!link) return jsonResponse({ error: 'not_sent_yet' }, 409);
+
+    return replaceLink(
+      {
+        lock_type: link.lock_type ?? 'none',
+        lock_secret_hash: link.lock_secret_hash,
+        lock_secret_salt: link.lock_secret_salt,
+      },
+      {},
+    );
+  }
+
   if (action === 'revoke') {
     const now = new Date().toISOString();
-    await admin
+    const { error: linkErr } = await admin
       .from('delivery_links')
       .update({ revoked_at: now })
       .eq('letter_id', letterId)
       .is('revoked_at', null);
-
-    await admin
+    const { error: statusErr } = await admin
       .from('letters')
       .update({ status: 'revoked', revoked_at: now })
       .eq('id', letterId);
+    if (linkErr || statusErr) return jsonResponse({ error: 'could_not_revoke' }, 500);
 
     await admin.from('letter_events').insert({ letter_id: letterId, event_type: 'revoked' });
 

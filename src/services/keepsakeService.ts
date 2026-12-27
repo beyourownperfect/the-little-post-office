@@ -1,16 +1,11 @@
 import { createStore, del, get, keys, set } from 'idb-keyval';
 import { APP_CONFIG } from '../app/config';
-import type { EnvelopeThemeId, KeepsakeId, SealThemeId } from '../domain/envelope';
 import { getSupabaseClient } from './supabase';
 
 export interface SavedKeepsakeRecord {
   shareToken: string;
   senderDisplayName: string;
   title: string | null;
-  envelopeTheme: EnvelopeThemeId;
-  sealTheme: SealThemeId;
-  keepsake: KeepsakeId;
-  keepsakeNote?: string | null;
   eventTag?: string | null;
   personalNote?: string | null;
   displayDate: string | null;
@@ -45,10 +40,6 @@ export async function listSavedKeepsakes(): Promise<SavedKeepsakeRecord[]> {
               shareToken: row.share_token as string,
               senderDisplayName: (row.sender_display_name as string) ?? '',
               title: (row.title as string | null) ?? null,
-              envelopeTheme: (row.envelope_theme as EnvelopeThemeId) ?? 'par_avion_airmail',
-              sealTheme: (row.seal_theme as SealThemeId) ?? 'oxblood_quill',
-              keepsake: (row.keepsake as KeepsakeId) ?? 'dried_orange',
-              keepsakeNote: (row.keepsake_note as string | null) ?? localMatch?.keepsakeNote ?? null,
               eventTag: (row.event_tag as string | null) ?? localMatch?.eventTag ?? null,
               personalNote: (row.personal_note as string | null) ?? localMatch?.personalNote ?? null,
               displayDate: (row.display_date as string | null) ?? null,
@@ -85,10 +76,6 @@ export async function saveToKeepsakeBox(record: Omit<SavedKeepsakeRecord, 'saved
             share_token: record.shareToken,
             sender_display_name: record.senderDisplayName,
             title: record.title,
-            envelope_theme: record.envelopeTheme,
-            seal_theme: record.sealTheme,
-            keepsake: record.keepsake,
-            keepsake_note: record.keepsakeNote || null,
             event_tag: record.eventTag || null,
             personal_note: record.personalNote || null,
             display_date: record.displayDate || null,

@@ -1,10 +1,19 @@
+import { useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
+import { attachFoleyUnlock } from '../domain/foley';
 import { AuthProvider } from '../features/auth/AuthContext';
 import { AppRouter } from './router';
 
 export function App() {
+  useEffect(() => {
+    attachFoleyUnlock();
+  }, []);
+
   return (
-    <AuthProvider>
-      <AppRouter />
-    </AuthProvider>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
+    </MotionConfig>
   );
 }

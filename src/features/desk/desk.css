@@ -1,0 +1,422 @@
+/* The full-screen desk: scenes fill it, and controls float over the top and bottom edges. */
+.desk-scene {
+  position: fixed;
+  inset: var(--desk-top, 0px) 0 0;
+  z-index: 40;
+  overflow: hidden;
+  color-scheme: dark;
+  background: #1a0f08 url('/desk/wood.webp') center / max(100vw, 1100px);
+  color: #fdf1da;
+  font: 16px/1.4 var(--font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desk-host {
+  position: absolute;
+  inset: 0;
+}
+.scene-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.scene-canvas.held {
+  cursor: grabbing;
+}
+.desk-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 78% 70% at 56% 44%, #0000 45%, #0d050299 100%);
+}
+.desk-bar {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  padding: 0 10px;
+  pointer-events: none;
+}
+.desk-bar > * {
+  pointer-events: auto;
+}
+.desk-bar.top {
+  top: max(10px, env(safe-area-inset-top));
+}
+.desk-bar.bottom {
+  bottom: max(12px, env(safe-area-inset-bottom));
+}
+.desk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: #1c0f07cc;
+  color: #fdf1da;
+  font: 600 14.5px var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk-btn.light {
+  background: #fdf1da;
+  color: #2a1a10;
+}
+.desk-btn.wax {
+  background: #a3202a;
+  color: #fff6e4;
+}
+.desk-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.desk-scene :is(button, a, input):focus-visible,
+.desk-btn:focus-within {
+  outline: 3px solid #ffd98a;
+  outline-offset: 2px;
+}
+.desk-say {
+  flex-basis: 100%;
+  min-height: 28px;
+  text-align: center;
+  font: 500 19px/1.3 var(--font-serif);
+  text-shadow: 0 1px 6px #000c;
+  text-wrap: balance;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.desk-say.on {
+  opacity: 1;
+}
+.desk-ambience {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 25px;
+  background: #1c0f07cc;
+}
+.desk-ambience button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  font: 600 14.5px var(--font-sans);
+  cursor: pointer;
+}
+.desk-ambience button[aria-pressed='true'] {
+  background: #a3202a;
+  color: #fff6e4;
+}
+.desk-volume {
+  position: absolute;
+  top: 70px;
+  inset-inline: 0;
+  z-index: 4;
+  margin: auto;
+  width: min(330px, calc(100% - 24px));
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #1c0f07f2;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.desk-volume .desk-ambience {
+  display: none;
+  justify-content: space-between;
+  padding: 0;
+  background: none;
+}
+.desk-volume .desk-ambience button {
+  padding: 0 9px;
+}
+.desk-volume .desk-btn {
+  background: #fdf1da1f;
+}
+@media (max-width: 620px) {
+  .desk-bar.top.has-back > .desk-ambience {
+    display: none;
+  }
+  .desk-bar.top.has-back ~ .desk-volume .desk-ambience {
+    display: flex;
+  }
+  .desk-bar.top.has-back {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 400px) {
+  .desk-ambience button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .desk-btn {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
+.desk-volume input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.desk-volume input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d9a545 var(--v, 70%), #ffffff2e 0);
+}
+.desk-volume input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d9a545 var(--v, 70%), #ffffff2e 0);
+}
+.desk-volume input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #b01f2a;
+  border: 2px solid #ffe3b0;
+}
+.desk-volume input[type='range']::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #b01f2a;
+  border: 2px solid #ffe3b0;
+}
+.desk-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #1a0f08;
+  font: 500 20px var(--font-serif);
+  transition: opacity 0.7s;
+}
+.desk-loading.off {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The front door: the same desk, with a sealed letter on it */
+.desk-home .desk-loading {
+  background: none;
+  align-content: center;
+}
+.desk-home-title {
+  position: absolute;
+  inset: 72px 20px auto;
+  z-index: 4;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 14px #0009;
+  transition: opacity 0.6s;
+}
+.desk-home-title.off {
+  opacity: 0;
+}
+.desk-home-title h1 {
+  font: 500 clamp(31px, 4.6vw, 52px) / 1.08 var(--font-serif);
+  text-wrap: balance;
+}
+.desk-home-title p {
+  margin: 12px auto 0;
+  max-width: 34ch;
+  font-size: 17px;
+  text-wrap: balance;
+}
+.desk-links {
+  display: flex;
+  gap: 6px;
+}
+
+/* The letter box lies on plain walnut */
+.desk-host.walnut {
+  display: flex;
+  padding: 66px 0 var(--desk-foot, 150px);
+  background:
+    radial-gradient(circle at 78% 0, #e0a35a55, #0000 55%),
+    repeating-linear-gradient(91deg, #0000 0 46px, #0003 46px 47px, #fff1 47px 48px),
+    linear-gradient(#6f4527, #2c190d);
+}
+.letter-box {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+}
+.letter-box .arm {
+  cursor: grab;
+  outline: none;
+}
+.letter-box .ring {
+  opacity: 0;
+}
+.letter-box .arm:focus-visible .ring {
+  opacity: 1;
+}
+.letter-box.held .arm {
+  cursor: grabbing;
+}
+.letter-box.free #lb-lid {
+  cursor: grab;
+}
+
+/* Reading up close, over a still and blurred desk */
+.desk-close {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #140a0480;
+  -webkit-backdrop-filter: blur(16px) brightness(0.62);
+  backdrop-filter: blur(16px) brightness(0.62);
+  animation: desk-fade 0.3s;
+}
+.desk-sheet {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  padding: 14px 8px 4px;
+  overscroll-behavior: contain;
+}
+.desk-page {
+  margin: auto;
+  cursor: zoom-in;
+  animation: desk-lift 0.45s cubic-bezier(0.2, 1.25, 0.4, 1);
+}
+.desk-page > * {
+  display: block;
+  max-width: none;
+  filter: drop-shadow(0 14px 26px #0009);
+  -webkit-user-drag: none;
+}
+.desk-close.big .desk-page {
+  cursor: grab;
+}
+.desk-close.big .desk-sheet {
+  touch-action: pan-x pan-y;
+}
+.desk-sheet.drag .desk-page {
+  cursor: grabbing;
+}
+.desk-slip {
+  width: min(420px, calc(100vw - 48px));
+  padding: 26px 26px 30px;
+  border-radius: 3px;
+  background: linear-gradient(170deg, #fbefd3, #e9d3a2);
+  color: #33190c;
+  font: 26px/1.45 'Nothing You Could Do', cursive;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.desk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 10px max(14px, env(safe-area-inset-bottom));
+}
+.desk-caption {
+  flex-basis: 100%;
+  text-align: center;
+  font: 500 17px/1.3 var(--font-serif);
+  text-shadow: 0 1px 6px #000c;
+}
+
+/* What goes on and with the envelope: a sheet of notepaper at the side, or from below on a phone */
+.desk-drawer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 6;
+  width: min(430px, 100%);
+  display: flex;
+  flex-direction: column;
+  color-scheme: light;
+  background: linear-gradient(170deg, #fbf3e2, #f1dfba);
+  color: #1c1b18;
+  box-shadow: -18px 0 50px #0009;
+  animation: desk-drawer 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.desk-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 20px 28px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.desk-drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid #d4b986;
+}
+@media (max-width: 620px) {
+  .desk-drawer {
+    inset: 48px 0 0;
+    width: 100%;
+    border-radius: 18px 18px 0 0;
+    animation-name: desk-drawer-up;
+  }
+}
+@keyframes desk-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes desk-lift {
+  from {
+    transform: scale(0.72) translateY(30px);
+    opacity: 0;
+  }
+}
+@keyframes desk-drawer {
+  from {
+    transform: translateX(60px);
+    opacity: 0;
+  }
+}
+@keyframes desk-drawer-up {
+  from {
+    transform: translateY(80px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-close,
+  .desk-page,
+  .desk-drawer {
+    animation: none;
+  }
+}
+/* Above the loading cover, so nobody has to wait for the desk to start a letter */
+.desk-home-wait {
+  z-index: 4;
+}

@@ -72,3 +72,23 @@ Rebuild (`npm run build`) and verify the top *"Local workspace mode"* banner dis
 - [ ] Test **RLS isolation** with two real accounts: Sender B must not be able to read Sender A's rows or signed storage URLs; anonymous clients must receive zero rows on direct table queries.
 - [ ] Test **real-device sharing** through WhatsApp and Telegram in-app browsers on both Android and iPhone.
 - [ ] Back up `DELIVERY_LINK_ENCRYPTION_KEY` in a password manager (losing it prevents decrypting old links for re-copy, though existing shared URLs continue working and you can always click **New link**).
+
+## 6. Publishing the Sealed Letters and Letter Desk Updates (2026-12-27)
+
+Order matters. Publish the site last, because it relies on the other two:
+
+1. `npx supabase db push` applies `20261225000003_enclosed_photos.sql` (if it is not there yet), `20261227000001_sealed_letters.sql` and `20261228000001_letter_desk.sql`.
+2. Deploy the two changed Edge Functions:
+
+```powershell
+npx supabase functions deploy manage-delivery-link
+npx supabase functions deploy resolve-delivery --no-verify-jwt
+```
+
+3. Build and publish the site.
+
+Between steps 1 and 3 the old site still opens letters, but "New link" and edits to sent letters show an error.
+
+The older `unlock-delivery` function has no code here any more. Once the new site is live it can be deleted from the project with `npx supabase functions delete unlock-delivery`.
+
+The recordings in `public/desk/` are public domain, CC0 or CC BY. Sources and the credits that must stay visible are in `src/features/desk/SoundCredits.tsx`.

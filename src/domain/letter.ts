@@ -1,8 +1,15 @@
 import { z } from 'zod';
-import type { KeepsakeId, SealThemeId } from './envelope';
 
 export const LETTER_STATUSES = ['draft', 'sent', 'opened', 'read', 'revoked'] as const;
 export type LetterStatus = (typeof LETTER_STATUSES)[number];
+
+/** A sealed letter is in the recipient's hands: its pages and envelope can no longer change. */
+export function isLetterSealed(status: LetterStatus): boolean {
+  return status === 'sent' || status === 'opened' || status === 'read';
+}
+
+export const SEALED_LETTER_MESSAGE =
+  'This letter is sealed. Revoke its link from Letter details before changing it.';
 
 export const LETTER_EVENT_TYPES = [
   'created',
@@ -51,8 +58,6 @@ export interface LetterSummary {
   recipientEcho?: string | null;
   recipientEchoAt?: string | null;
   eventTag?: string | null;
-  keepsake?: KeepsakeId;
-  sealTheme?: SealThemeId;
 }
 
 export interface LetterEvent {

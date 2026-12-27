@@ -1,5 +1,3 @@
-import { KEEPSAKES, type KeepsakeId } from './envelope';
-
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -27,11 +25,12 @@ export interface ArchivalExportInput {
   recipientName: string;
   displayDate: string | null;
   messageNote: string | null;
-  keepsake: KeepsakeId;
-  keepsakeNote?: string | null;
+  /** Names of the things tucked in with the letter. */
+  tuckedIn: string[];
   eventTag?: string | null;
   psNote: string | null;
   pageUrls: string[];
+  photos?: Array<{ url: string; caption?: string | null; photoDate?: string | null }>;
 }
 
 async function tryLoadParchmentDataUri(): Promise<string | null> {
@@ -48,8 +47,9 @@ async function tryLoadParchmentDataUri(): Promise<string | null> {
  * treasure or print the letter forever without any network access.
  */
 export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Promise<void> {
-  const [dataUris, parchmentUri] = await Promise.all([
+  const [dataUris, photoUris, parchmentUri] = await Promise.all([
     Promise.all(input.pageUrls.map((u) => urlToDataUri(u))),
+    Promise.all((input.photos ?? []).map((ph) => urlToDataUri(ph.url))),
     tryLoadParchmentDataUri(),
   ]);
   const paperBgCss = parchmentUri
@@ -59,7 +59,6 @@ export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Pr
   const sender = escapeHtml(input.senderName || 'Someone dear');
   const recipient = escapeHtml(input.recipientName || 'You');
   const dateLabel = escapeHtml(input.displayDate || new Date().toISOString().slice(0, 10));
-  const keepsakeMeta = KEEPSAKES[input.keepsake];
 
   const noteBlock = input.messageNote
     ? `<p class="note">“${escapeHtml(input.messageNote)}”</p>`
@@ -67,12 +66,8 @@ export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Pr
   const psBlock = input.psNote
     ? `<div class="ps"><strong>P.S.</strong> ${escapeHtml(input.psNote)}</div>`
     : '';
-  const keepsakeBlock =
-    input.keepsake !== 'none'
-      ? `<div class="keepsake-tag">Tucked inside: ${escapeHtml(keepsakeMeta.label)}${
-          input.keepsakeNote ? ` — “${escapeHtml(input.keepsakeNote)}”` : ''
-        }</div>`
-      : '';
+  const tuckedIn = escapeHtml(input.tuckedIn.join(', '));
+  const keepsakeBlock = tuckedIn ? `<div class="keepsake-tag">Tucked inside: ${tuckedIn}</div>` : '';
   const eventBlock = input.eventTag
     ? `<div class="event-tag">${escapeHtml(input.eventTag)}</div>`
     : '';
@@ -88,6 +83,19 @@ export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Pr
     )
     .join('\n');
 
+  const photosHtml =
+    photoUris.length > 0
+      ? `<section class="prints">${photoUris
+          .map((uri, i) => {
+            const ph = input.photos?.[i];
+            const meta = [ph?.photoDate, ph?.caption].filter(Boolean).map((s) => escapeHtml(String(s))).join(' — ');
+            return `<figure class="print"><img src="${uri}" alt="Enclosed photograph ${i + 1}" />${
+              meta ? `<figcaption>${meta}</figcaption>` : ''
+            }</figure>`;
+          })
+          .join('\n')}</section>`
+      : '';
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -95,29 +103,31 @@ export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Pr
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>${title} — Keepsake Archive</title>
 <style>
-  body{margin:0;background:#16382b;color:#f5ebd4;font-family:Georgia,'Times New Roman',serif;padding:24px 14px 48px;}
+  body{margin:0;background:#3a2214;color:#f5ebd4;font-family:Georgia,'Times New Roman',serif;padding:24px 14px 48px;}
   .wrap{max-width:780px;margin:0 auto;}
   .header{background:#f5e9d0;${paperBgCss}color:#1c1b18;border:2px solid #c89a3f;border-radius:10px;padding:22px;margin-bottom:24px;text-align:center;}
-  .stripe{height:6px;background:repeating-linear-gradient(-45deg,#961e26 0 12px,#f5e9d0 12px 20px,#1e3e6e 20px 32px,#f5e9d0 32px 40px);margin:-22px -22px 18px;border-radius:8px 8px 0 0;}
-  .kicker{font-family:'Courier New',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#1e3e6e;}
+  .kicker{font-size:11px;color:#1e3e6e;}
   h1{margin:8px 0 4px;font-size:28px;font-weight:500;}
-  .meta{font-family:'Courier New',monospace;font-size:12px;color:#5c4e3c;}
+  .meta{font-size:12px;color:#5c4e3c;}
   .note{font-style:italic;color:#5c4e3c;margin:14px auto 0;max-width:520px;}
-  .keepsake-tag{margin-top:12px;display:inline-block;padding:4px 12px;border:1px dashed #c89a3f;border-radius:999px;font-family:'Courier New',monospace;font-size:11px;color:#78532c;background:#fbf3e2;}
-  .event-tag{margin-top:8px;display:inline-block;padding:2px 10px;border:1px solid #961e26;border-radius:4px;font-family:'Courier New',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#961e26;background:#fffaf0;}
-  .colophon{margin-top:28px;border-top:1px dashed rgba(245,235,212,.35);padding-top:16px;text-align:center;font-family:'Courier New',monospace;font-size:11px;line-height:1.7;color:#d6cbb3;}
+  .keepsake-tag{margin-top:12px;display:inline-block;padding:4px 12px;border:1px dashed #c89a3f;border-radius:999px;font-size:11px;color:#78532c;background:#fbf3e2;}
+  .event-tag{margin-top:8px;display:inline-block;padding:2px 10px;border:1px solid #961e26;border-radius:4px;font-size:10px;color:#961e26;background:#fffaf0;}
+  .colophon{margin-top:28px;border-top:1px dashed rgba(245,235,212,.35);padding-top:16px;text-align:center;font-size:11px;line-height:1.7;color:#d6cbb3;}
   .sheet{background:#fbf3e2;${paperBgCss}border:1.5px solid #c89a3f;border-radius:8px;padding:16px;margin:0 0 22px;box-shadow:0 14px 32px rgba(0,0,0,.35);}
   .sheet img{display:block;width:100%;height:auto;border-radius:2px;}
-  figcaption{margin-top:10px;text-align:right;font-family:'Courier New',monospace;font-size:11px;color:#5c4e3c;}
+  .prints{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin:26px 0;}
+  .print{background:#fdfbf7;color:#2b231d;border:1px solid #d4c8b4;padding:10px 10px 16px;margin:0;box-shadow:0 12px 26px rgba(0,0,0,.38);text-align:center;}
+  .print img{display:block;width:100%;height:auto;}
+  .print figcaption{margin-top:10px;text-align:center;font-size:11px;color:#5c4e3c;}
+  figcaption{margin-top:10px;text-align:right;font-size:11px;color:#5c4e3c;}
   .ps{background:#f3e5c8;color:#1c1b18;border:1px dashed #961e26;border-radius:8px;padding:14px 18px;margin-bottom:20px;font-style:italic;}
-  .foot{text-align:center;font-family:'Courier New',monospace;font-size:11px;color:#cfcfc1;opacity:.85;}
+  .foot{text-align:center;font-size:11px;color:#cfcfc1;opacity:.85;}
   @media print{body{background:#fff;padding:0;}.sheet,.header{box-shadow:none;break-inside:avoid;}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="header">
-    <div class="stripe"></div>
     <div class="kicker">The Little Post Office · Keepsake Archive</div>
     <h1>${title}</h1>
     <div class="meta">For ${recipient} · From ${sender} · ${dateLabel}</div>
@@ -125,12 +135,12 @@ export async function exportArchivalKeepsakeHtml(input: ArchivalExportInput): Pr
     ${noteBlock}
     ${keepsakeBlock}
   </header>
-  ${psBlock}
   ${pagesHtml}
+  ${psBlock}
+  ${photosHtml}
   <footer class="colophon">
     <div>Archived ${escapeHtml(savedDate)} · Original handwriting untouched.</div>
     <div>From ${sender} to ${recipient} · Dated ${dateLabel}${input.eventTag ? ` · ${escapeHtml(input.eventTag)}` : ''}</div>
-    ${input.keepsake !== 'none' ? `<div>Keepsake: ${escapeHtml(keepsakeMeta.label)}${input.keepsakeNote ? ` (${escapeHtml(input.keepsakeNote)})` : ''}</div>` : ''}
   </footer>
 </div>
 </body>

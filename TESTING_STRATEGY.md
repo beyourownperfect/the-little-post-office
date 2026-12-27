@@ -7,10 +7,10 @@ Quality is verified continuously as each phase is built — no feature is claime
 | Layer | Tooling | Focus |
 | --- | --- | --- |
 | **Unit Tests** | Vitest | Domain invariants, homography math, crop-quad bounds clamping, vintage preset config & undo/redo stack, Zod schemas, file type/size guards, token CSPRNG + SHA-256 hashing, share URL builders |
+| **End-to-End (E2E)** | Playwright | Whole journeys from packing to opening on phone and desktop sizes, both puzzles, no-3D fallback, and network faults |
 | **Component Tests** | Vitest + Testing Library | Page uploader validation/reordering, crop handle keyboard accessibility, envelope preview updates, reader zoom/pagination/conditional download, unavailable state |
 | **Database & Security Tests** | SQL / pgTAP or Supabase integration script | RLS isolation (Sender A ≠ Sender B), zero `anon` read/write across all tables & private buckets, `reorder_letter_pages` atomicity, `issue_delivery_link` revoking old active link |
 | **Edge Function Tests** | Deno test / HTTP integration | Valid token returns signed URLs for *processed* only; invalid/expired/revoked/draft/malformed tokens return uniform `404`; `opened` deduplication; `read` transition |
-| **End-to-End (E2E)** | Playwright | Complete Sender → Recipient journeys across viewports, village controls, direct-open bypass, reduced-motion, game-failure fallback |
 | **Manual Real-Device Checks** | Android, iPhone, Tablet, Desktop | Camera capture, EXIF rotation, pinch-to-zoom, WhatsApp/Telegram in-app browser behavior, PWA install prompt, offline draft recovery |
 
 ## 2. Critical Scenario Matrix
@@ -34,9 +34,6 @@ Quality is verified continuously as each phase is built — no feature is claime
 - [ ] Arrival screen immediately offers **Open letter directly** alongside **Visit the Post Office**.
 - [ ] Invalid, expired, revoked, and draft-letter links show the same safe unavailable screen.
 - [ ] Cannot discover or access another letter by tweaking URL characters.
-- [ ] Village supports WASD/Arrow + Space/Enter on desktop and touch controls on mobile.
-- [ ] Village path completes naturally in ~15–30 seconds without getting stuck.
-- [ ] Simulated Phaser load failure/timeout automatically falls back to envelope opening and reading view.
 - [ ] `prefers-reduced-motion` bypasses heavy motion while keeping a warm, clear transition.
 - [ ] Multi-page Reader supports scrolling, page indicators, zoom, full-screen, and honors `allow_download`.
 
@@ -64,7 +61,6 @@ Assert zero horizontal overflow (`document.documentElement.scrollWidth <= window
 2. `npm run typecheck` (`tsc --noEmit`)
 3. `npm run lint`
 4. `npm run test` (Vitest)
-5. `npm run build` (verifying bundle splits & Phaser isolation)
 6. Playwright smoke suite (added once Phase 2/3 flows exist)
 
 ## 4. Test Data Policy

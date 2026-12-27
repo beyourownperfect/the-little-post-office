@@ -58,9 +58,8 @@ describe('volumes and occasion tags', () => {
     expect(formatRelativeTime(new Date().toISOString())).toBe('Today');
   });
 
-  it('keeps keepsakeNote and eventTag blank by default and allowEcho true', () => {
+  it('keeps eventTag blank by default and allowEcho true', () => {
     const parsed = EnvelopeConfigSchema.parse({});
-    expect(parsed.keepsakeNote).toBeNull();
     expect(parsed.eventTag).toBeNull();
     expect(parsed.allowEcho).toBe(true);
   });

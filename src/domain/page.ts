@@ -6,8 +6,12 @@ export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
 
 export const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_PAGES_PER_LETTER = 20;
+export const MAX_PHOTOS_PER_LETTER = 6;
 export const MAX_IMAGE_DIMENSION = 10000;
 export const MAX_PROCESSED_LONG_EDGE = 2200;
+
+export const PAGE_KINDS = ['letter_page', 'photo'] as const;
+export type PageKind = (typeof PAGE_KINDS)[number];
 
 export const ImageMetadataSchema = z.object({
   originalWidth: z.number().int().positive(),
@@ -25,6 +29,9 @@ export interface LetterPageRecord {
   id: string;
   letterId: string;
   pageOrder: number;
+  kind?: PageKind;
+  caption?: string | null;
+  photoDate?: string | null;
   originalUrl: string;
   processedUrl: string;
   originalPath: string;

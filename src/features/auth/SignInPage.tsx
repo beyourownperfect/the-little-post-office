@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Mail, Sparkles } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { isLocalMode } from '../../app/config';
 import { Button } from '../../components/Button';
 import {
@@ -64,20 +64,19 @@ export function SignInPage() {
 
   return (
     <div className="mx-auto max-w-md py-8 sm:py-16">
-      <div className="paper-surface rounded-[14px] overflow-hidden">
-        <div className="airmail-stripe w-full" aria-hidden="true" />
+      <div className="paper-surface overflow-hidden">
         <div className="p-6 sm:p-8">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#8e1b22] border border-[#c49a48]/60 text-[#fff7eb] shadow-sm">
             <Mail className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-medium text-[var(--color-ink)]">
-            Step inside the desk
+            Sit down at the desk
           </h1>
           <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
             {isLocalMode
-              ? 'Enter your email to open your private local desk on this device.'
-              : 'Passwordless access for everyone. Enter your email to open or create your private letter desk.'}
+              ? 'Test mode: any email address will do. Your letters stay in this browser.'
+              : 'Enter your email and we’ll send you a link to sign in. There is no password.'}
           </p>
         </div>
 
@@ -112,15 +111,6 @@ export function SignInPage() {
                   ? 'Open my local desk'
                   : 'Send sign-in link'}
             </Button>
-
-            {isLocalMode && (
-              <p className="flex items-start gap-2 rounded-[8px] bg-[#fffdf9] border border-[var(--color-linen)] p-3 text-xs text-[var(--color-ink-muted)]">
-                <Sparkles className="h-4 w-4 shrink-0 text-[var(--color-gold)] mt-0.5" aria-hidden="true" />
-                <span>
-                  Supabase is not connected yet, so this session stays strictly in your browser (IndexedDB). No email is sent and nothing leaves your device.
-                </span>
-              </p>
-            )}
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
@@ -142,7 +132,7 @@ export function SignInPage() {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
-                className="w-full min-h-[46px] rounded-[8px] border border-[var(--color-linen)] bg-[#fffdf9] px-3.5 text-center font-mono-meta text-lg tracking-widest text-[var(--color-ink)]"
+                className="w-full min-h-[46px] rounded-[8px] border border-[var(--color-linen)] bg-[#fffdf9] px-3.5 text-center font-semibold text-lg text-[var(--color-ink)]"
               />
             </div>
 

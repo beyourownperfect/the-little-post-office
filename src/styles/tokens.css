@@ -1,27 +1,17 @@
 :root {
-  /* Assemble with Care × Subtle Winter Hearth palette */
-  --color-walnut-deep: #3d2415;
+  /* The desk's colours: walnut, old paper, navy felt, wax and brass */
   --color-walnut: #5a3720;
-  --color-walnut-light: #7c4f30;
-  --color-desk-deep: #0e261d;
-  --color-desk-bg: #16382b;
-  --color-desk-elevated: #1d4737;
+  --color-desk-bg: #2a170c;
   --color-ivory: #fbf3e2;
   --color-parchment: #f3e5c8;
-  --color-vellum-edge: #d4b986;
   --color-linen: #d4be96;
-  --color-desk: #16382b;
+  --color-desk: #2a170c;
   --color-ink: #1c1b18;
   --color-ink-muted: #5c4e3c;
   --color-ink-on-desk: #f5ebd4;
-  --color-ink-on-desk-muted: #cfcfc1;
   --color-sepia: #78532c;
-  --color-terracotta: #961e26; /* Cranberry / Oxblood sealing wax & ribbon */
-  --color-terracotta-dark: #75151c;
-  --color-citrus: #c96a29; /* Dried orange slice warmth */
-  --color-cobalt: #1e3e6e; /* Fountain-pen airmail blue */
-  --color-sage: #4e755b; /* Frosted pine */
-  --color-gold: #c89a3f; /* Burnished antique brass */
+  --color-terracotta: #961e26; /* Sealing wax */
+  --color-sage: #4e755b;
   --color-amber: #f0b95a; /* Beeswax candle glow */
   --color-danger: #9a1b21;
 
@@ -31,12 +21,8 @@
   --font-mono: 'Courier Prime', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Tactile directional tabletop shadows */
-  --shadow-paper: 0 18px 38px rgba(5, 14, 10, 0.42), 0 3px 8px rgba(5, 14, 10, 0.28);
-  --shadow-lifted: 0 26px 52px rgba(4, 12, 8, 0.5), 0 6px 14px rgba(4, 12, 8, 0.3);
-  --shadow-soft: 0 10px 24px rgba(5, 14, 10, 0.3), 0 2px 5px rgba(5, 14, 10, 0.22);
+  --shadow-paper: 0 18px 38px rgba(13, 5, 2, 0.42), 0 3px 8px rgba(13, 5, 2, 0.28);
+  --shadow-soft: 0 10px 24px rgba(13, 5, 2, 0.3), 0 2px 5px rgba(13, 5, 2, 0.22);
 
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
 }

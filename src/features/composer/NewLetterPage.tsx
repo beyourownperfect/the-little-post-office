@@ -52,8 +52,7 @@ export function NewLetterPage() {
         <span>My letters</span>
       </Link>
 
-      <div className="paper-surface rounded-[14px] overflow-hidden">
-        <div className="airmail-stripe w-full" aria-hidden="true" />
+      <div className="paper-surface overflow-hidden">
         <div className="p-6 sm:p-8">
         <h1 className="text-3xl font-medium text-[var(--color-ink)]">Start a new letter</h1>
         <p className="mt-2 text-sm text-[var(--color-ink-muted)]">
@@ -86,7 +85,7 @@ export function NewLetterPage() {
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., December letter"
+              placeholder="e.g., The rainy week"
               className="w-full min-h-[46px] rounded-[8px] border border-[var(--color-linen)] bg-[#fffdf9] px-3.5 text-base text-[var(--color-ink)]"
             />
           </div>

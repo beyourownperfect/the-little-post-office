@@ -1,27 +1,21 @@
 import { createStore, del, get, keys, set } from 'idb-keyval';
 import { APP_CONFIG } from '../app/config';
 import {
+  DeskLayoutSchema,
   EnvelopeConfigSchema,
   createDefaultEnvelopeConfig,
-  type AtmosphereId,
+  isPuzzle,
+  type DeskLayout,
   type EnvelopeConfig,
-  type KeepsakeId,
   type LockType,
 } from '../domain/envelope';
-import {
-  deriveLockSecretHash,
-  normalizeLockSecret,
-  validateLockSecret,
-  verifyLockSecretHash,
-} from '../domain/lock';
+import { SEALED_LETTER_MESSAGE, isLetterSealed } from '../domain/letter';
 import { generateDeliveryToken, hashDeliveryToken, isValidTokenFormat } from '../domain/token';
-import { getLetterRepository } from './letterRepository';
+import { getLetterRepository, type LetterDetail } from './letterRepository';
 import { getSupabaseClient } from './supabase';
 
 export interface IssueLinkOptions {
   lockType?: LockType;
-  lockHint?: string;
-  lockSecret?: string;
   scheduledDeliveryAt?: string | null;
 }
 
@@ -29,20 +23,51 @@ export interface ActiveDeliveryLink {
   id: string;
   token: string | null;
   lockType: LockType;
-  lockHint: string;
   expiresAt: string | null;
   revokedAt: string | null;
   lastAccessedAt: string | null;
   createdAt: string;
 }
 
+/** Skip open tracking: for the sender's own preview and for renewing expired image links. */
+export interface ResolveOptions {
+  record?: boolean;
+}
+
+/**
+ * The post office could not be reached or had a fault. This says nothing about the letter itself,
+ * so callers should offer a retry and never tell the recipient that their letter is gone.
+ */
+export class DeliveryUnreachableError extends Error {
+  constructor() {
+    super('The post office could not be reached.');
+    this.name = 'DeliveryUnreachableError';
+  }
+}
+
+const RECIPIENT_TIMEOUT_MS = 20_000;
+
+async function postAsRecipient(functionName: string, body: unknown): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RECIPIENT_TIMEOUT_MS);
+  try {
+    return await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/${functionName}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
+      body: JSON.stringify(body),
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch {
+    throw new DeliveryUnreachableError();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface PublicEnvelopeData {
-  envelopeTheme: EnvelopeConfig['envelopeTheme'];
   stampTheme: EnvelopeConfig['stampTheme'];
-  sealTheme: EnvelopeConfig['sealTheme'];
-  atmosphere: AtmosphereId;
-  keepsake: KeepsakeId;
-  keepsakeNote: string | null;
   eventTag: string | null;
   allowEcho: boolean;
   psNote: string | null;
@@ -50,6 +75,17 @@ export interface PublicEnvelopeData {
   recipientDisplayName: string;
   displayDate: string | null;
   messageNote: string | null;
+  /** How it was packed on the desk. Missing until the letter may be opened, and for older letters. */
+  desk?: DeskLayout | null;
+}
+
+export interface EnclosedPhotoPayload {
+  order: number;
+  url: string;
+  width: number;
+  height: number;
+  caption: string | null;
+  photoDate: string | null;
 }
 
 export interface ResolvedDeliveryReady {
@@ -67,16 +103,15 @@ export interface ResolvedDeliveryReady {
       width: number;
       height: number;
     }>;
+    photos?: EnclosedPhotoPayload[];
   };
   expiresAt: string | null;
   isLocalPreview: boolean;
 }
 
+/** Sent with one of the retired secret locks. Only the sender can help, by packing it again. */
 export interface ResolvedDeliveryLocked {
   state: 'locked';
-  lockType: 'dial_code' | 'word_cipher';
-  lockHint: string;
-  retryAfterSeconds: number;
   envelope: PublicEnvelopeData;
   isLocalPreview: boolean;
 }
@@ -93,10 +128,6 @@ export type ResolvedDeliveryResult =
   | ResolvedDeliveryLocked
   | ResolvedDeliveryInTransit;
 
-export type UnlockDeliveryResponse =
-  | { ok: true; payload: ResolvedDeliveryReady }
-  | { ok: false; error: 'wrong_secret' | 'too_many_attempts' | 'unavailable'; retryAfterSeconds?: number };
-
 // Keep backward-compatible alias used across reader components
 export type ResolvedDeliveryPayload = ResolvedDeliveryReady;
 
@@ -111,12 +142,7 @@ interface LocalLinkRow {
   secureTokenHash: string;
   encryptedToken: string;
   encryptedTokenIv: string;
-  lockType: LockType;
-  lockHint: string;
-  lockSecretHash: string | null;
-  lockSecretSalt: string | null;
-  failedUnlockAttempts: number;
-  lockedUntil: string | null;
+  lockType: string;
   expiresAt: string | null;
   revokedAt: string | null;
   lastAccessedAt: string | null;
@@ -186,26 +212,24 @@ export async function getEnvelope(letterId: string): Promise<EnvelopeConfig> {
   const supabase = getSupabaseClient();
   if (!supabase) return createDefaultEnvelopeConfig();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('envelopes')
     .select('*')
     .eq('letter_id', letterId)
     .maybeSingle();
+  // Falling back to a blank envelope here would save over the real one
+  if (error) throw new Error(error.message);
   if (!data) return createDefaultEnvelopeConfig();
 
   const parsed = EnvelopeConfigSchema.safeParse({
-    envelopeTheme: data.envelope_theme,
     stampTheme: data.stamp_theme,
-    sealTheme: data.seal_theme,
-    atmosphere: data.atmosphere ?? 'winter_hearth',
-    keepsake: data.keepsake ?? 'dried_orange',
-    keepsakeNote: data.keepsake_note ?? null,
     eventTag: data.event_tag ?? null,
     allowEcho: data.allow_echo !== false,
     psNote: data.ps_note ?? null,
     senderDisplayName: data.sender_display_name ?? '',
     recipientDisplayName: data.recipient_display_name ?? '',
     displayDate: data.display_date ?? null,
+    desk: data.desk ?? undefined,
   });
   return parsed.success ? parsed.data : createDefaultEnvelopeConfig();
 }
@@ -217,6 +241,8 @@ export async function saveEnvelope(
   const validated = EnvelopeConfigSchema.parse(config);
 
   if (APP_CONFIG.mode === 'local') {
+    const detail = await getLetterRepository().getLetter(letterId);
+    if (detail && isLetterSealed(detail.letter.status)) throw new Error(SEALED_LETTER_MESSAGE);
     await set(letterId, validated, envelopeStore);
     return validated;
   }
@@ -227,18 +253,14 @@ export async function saveEnvelope(
   const { error } = await supabase.from('envelopes').upsert(
     {
       letter_id: letterId,
-      envelope_theme: validated.envelopeTheme,
       stamp_theme: validated.stampTheme,
-      seal_theme: validated.sealTheme,
-      atmosphere: validated.atmosphere,
-      keepsake: validated.keepsake,
-      keepsake_note: validated.keepsakeNote || null,
       event_tag: validated.eventTag || null,
       allow_echo: validated.allowEcho,
       ps_note: validated.psNote || null,
       sender_display_name: validated.senderDisplayName,
       recipient_display_name: validated.recipientDisplayName,
       display_date: validated.displayDate || null,
+      desk: validated.desk,
     },
     { onConflict: 'letter_id' },
   );
@@ -266,8 +288,7 @@ export async function getActiveDeliveryLink(letterId: string): Promise<ActiveDel
         return {
           id: row.id,
           token,
-          lockType: row.lockType ?? 'none',
-          lockHint: row.lockHint ?? '',
+          lockType: knownLock(row.lockType),
           expiresAt: row.expiresAt,
           revokedAt: row.revokedAt,
           lastAccessedAt: row.lastAccessedAt,
@@ -289,90 +310,120 @@ export async function getActiveDeliveryLink(letterId: string): Promise<ActiveDel
   return data?.link ?? null;
 }
 
+/** Links made before the letter desk may name a lock that no longer exists. */
+const knownLock = (lockType: string | undefined): LockType =>
+  lockType && isPuzzle(lockType) ? lockType : 'none';
+
+async function latestLocalLink(letterId: string): Promise<LocalLinkRow | null> {
+  const rows: LocalLinkRow[] = [];
+  for (const k of await keys<string>(linkStore)) {
+    const row = await get<LocalLinkRow>(k, linkStore);
+    if (row && row.letterId === letterId) rows.push(row);
+  }
+  rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return rows.find((row) => !row.revokedAt) ?? rows[0] ?? null;
+}
+
+/** The puzzle or older lock on the newest link, even a revoked one, so re-sealing never drops it unnoticed. */
+export async function getLastLock(letterId: string): Promise<string | null> {
+  if (APP_CONFIG.mode === 'local') {
+    const row = await latestLocalLink(letterId);
+    return row ? (row.lockType ?? 'none') : null;
+  }
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase client is not configured.');
+  const { data, error } = await supabase.functions.invoke<{ lastLock?: { lockType: string } | null }>(
+    'manage-delivery-link',
+    { body: { action: 'get', letterId } },
+  );
+  if (error) throw new Error(error.message);
+  return data?.lastLock?.lockType ?? null;
+}
+
+/** Replaces the link of a letter that was already sent, keeping its puzzle and delivery time. */
+export async function rotateDeliveryLink(letterId: string): Promise<ActiveDeliveryLink> {
+  if (APP_CONFIG.mode === 'local') {
+    const previous = await latestLocalLink(letterId);
+    if (!previous) throw new Error('This letter has not been sent yet.');
+    return createLocalLink(letterId, previous.lockType ?? 'none');
+  }
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Supabase client is not configured.');
+  const { data, error } = await supabase.functions.invoke<{ link: ActiveDeliveryLink }>(
+    'manage-delivery-link',
+    { body: { action: 'rotate', letterId } },
+  );
+  if (error || !data?.link) throw new Error('Could not create a new link. The old one still works.');
+  return data.link;
+}
+
+async function createLocalLink(
+  letterId: string,
+  lockType: string,
+  schedule?: { scheduledDeliveryAt: string | null },
+): Promise<ActiveDeliveryLink> {
+  const repo = getLetterRepository();
+  const detail = await repo.getLetter(letterId);
+  if (!detail) throw new Error('Letter not found.');
+  if (detail.pages.length < 1) {
+    throw new Error('Add at least one handwritten page before creating a share link.');
+  }
+
+  const now = new Date().toISOString();
+  for (const k of await keys<string>(linkStore)) {
+    const row = await get<LocalLinkRow>(k, linkStore);
+    if (row && row.letterId === letterId && !row.revokedAt) {
+      await set(k, { ...row, revokedAt: now }, linkStore);
+    }
+  }
+
+  const token = generateDeliveryToken();
+  const { ciphertext, iv } = await encryptLocalToken(token);
+  const newLink: LocalLinkRow = {
+    id: crypto.randomUUID(),
+    letterId,
+    secureTokenHash: await hashDeliveryToken(token),
+    encryptedToken: ciphertext,
+    encryptedTokenIv: iv,
+    lockType,
+    expiresAt: null,
+    revokedAt: null,
+    lastAccessedAt: null,
+    createdAt: now,
+  };
+  await set(newLink.id, newLink, linkStore);
+
+  await repo.updateLetterStatus(
+    letterId,
+    isLetterSealed(detail.letter.status) ? detail.letter.status : 'sent',
+    { sentAt: detail.letter.sentAt ?? now, revokedAt: null, ...schedule },
+  );
+  if (!detail.letter.sentAt) await repo.recordLocalEvent(letterId, 'sent');
+  await repo.recordLocalEvent(letterId, 'link_issued');
+
+  return {
+    id: newLink.id,
+    token,
+    lockType: knownLock(newLink.lockType),
+    expiresAt: null,
+    revokedAt: null,
+    lastAccessedAt: null,
+    createdAt: now,
+  };
+}
+
 export async function issueDeliveryLink(
   letterId: string,
   options?: IssueLinkOptions,
 ): Promise<ActiveDeliveryLink> {
   const lockType: LockType = options?.lockType ?? 'none';
-  const lockHint = (options?.lockHint ?? '').trim().slice(0, 140);
   const scheduledDeliveryAt = options?.scheduledDeliveryAt || null;
 
-  if (lockType === 'dial_code' || lockType === 'word_cipher') {
-    const check = validateLockSecret(lockType, options?.lockSecret ?? '');
-    if (!check.ok) throw new Error(check.error ?? 'Invalid lock secret.');
-  }
-
   if (APP_CONFIG.mode === 'local') {
-    const repo = getLetterRepository();
-    const detail = await repo.getLetter(letterId);
-    if (!detail) throw new Error('Letter not found.');
-    if (detail.pages.length < 1) {
-      throw new Error('Add at least one handwritten page before creating a share link.');
-    }
+    const detail = await getLetterRepository().getLetter(letterId);
+    if (detail && isLetterSealed(detail.letter.status)) throw new Error(SEALED_LETTER_MESSAGE);
 
-    const now = new Date().toISOString();
-    const allKeys = await keys<string>(linkStore);
-    for (const k of allKeys) {
-      const row = await get<LocalLinkRow>(k, linkStore);
-      if (row && row.letterId === letterId && !row.revokedAt) {
-        await set(k, { ...row, revokedAt: now }, linkStore);
-      }
-    }
-
-    let lockHash: string | null = null;
-    let lockSalt: string | null = null;
-    if (lockType === 'dial_code' || lockType === 'word_cipher') {
-      const derived = await deriveLockSecretHash(
-        normalizeLockSecret(lockType, options?.lockSecret ?? ''),
-      );
-      lockHash = derived.hash;
-      lockSalt = derived.salt;
-    }
-
-    const token = generateDeliveryToken();
-    const secureTokenHash = await hashDeliveryToken(token);
-    const { ciphertext, iv } = await encryptLocalToken(token);
-
-    const newLink: LocalLinkRow = {
-      id: crypto.randomUUID(),
-      letterId,
-      secureTokenHash,
-      encryptedToken: ciphertext,
-      encryptedTokenIv: iv,
-      lockType,
-      lockHint,
-      lockSecretHash: lockHash,
-      lockSecretSalt: lockSalt,
-      failedUnlockAttempts: 0,
-      lockedUntil: null,
-      expiresAt: null,
-      revokedAt: null,
-      lastAccessedAt: null,
-      createdAt: now,
-    };
-    await set(newLink.id, newLink, linkStore);
-
-    const isFirstSend = !detail.letter.sentAt;
-    await repo.updateLetterStatus(
-      letterId,
-      detail.letter.status === 'draft' || detail.letter.status === 'revoked'
-        ? 'sent'
-        : detail.letter.status,
-      { sentAt: detail.letter.sentAt ?? now, revokedAt: null },
-    );
-    if (isFirstSend) await repo.recordLocalEvent(letterId, 'sent');
-    await repo.recordLocalEvent(letterId, 'link_issued');
-
-    return {
-      id: newLink.id,
-      token,
-      lockType,
-      lockHint,
-      expiresAt: null,
-      revokedAt: null,
-      lastAccessedAt: null,
-      createdAt: now,
-    };
+    return createLocalLink(letterId, lockType, { scheduledDeliveryAt });
   }
 
   const supabase = getSupabaseClient();
@@ -385,8 +436,6 @@ export async function issueDeliveryLink(
         action: 'issue',
         letterId,
         lockType,
-        lockHint,
-        lockSecret: options?.lockSecret ?? '',
         scheduledDeliveryAt,
       },
     },
@@ -420,7 +469,36 @@ export async function revokeDeliveryLink(letterId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export async function resolveDelivery(token: string): Promise<ResolvedDeliveryResult | null> {
+async function recordLocalOpen(detail: LetterDetail, link: LocalLinkRow): Promise<void> {
+  const now = new Date().toISOString();
+  await set(link.id, { ...link, lastAccessedAt: now }, linkStore);
+  if (detail.letter.status === 'sent') {
+    const repo = getLetterRepository();
+    await repo.updateLetterStatus(detail.letter.id, 'opened', { openedAt: detail.letter.openedAt ?? now });
+    await repo.recordLocalEvent(detail.letter.id, 'opened');
+  }
+}
+
+/** What the server sent, made safe to show: older stamps, locks and layouts become plain ones. */
+function checked(result: ResolvedDeliveryResult): ResolvedDeliveryResult {
+  const envelope = {
+    ...result.envelope,
+    stampTheme: EnvelopeConfigSchema.shape.stampTheme.parse(result.envelope.stampTheme),
+  };
+  if (result.state !== 'ready') return { ...result, envelope, isLocalPreview: false };
+  const desk = DeskLayoutSchema.safeParse(envelope.desk ?? {});
+  return {
+    ...result,
+    lockType: knownLock(result.lockType),
+    envelope: { ...envelope, desk: desk.success ? desk.data : DeskLayoutSchema.parse({}) },
+    isLocalPreview: false,
+  };
+}
+
+export async function resolveDelivery(
+  token: string,
+  { record = true }: ResolveOptions = {},
+): Promise<ResolvedDeliveryResult | null> {
   if (!isValidTokenFormat(token)) return null;
 
   if (APP_CONFIG.mode === 'local') {
@@ -444,12 +522,7 @@ export async function resolveDelivery(token: string): Promise<ResolvedDeliveryRe
 
     const envelope = await getEnvelope(detail.letter.id);
     const publicEnvelope: PublicEnvelopeData = {
-      envelopeTheme: envelope.envelopeTheme,
       stampTheme: envelope.stampTheme,
-      sealTheme: envelope.sealTheme,
-      atmosphere: envelope.atmosphere,
-      keepsake: envelope.keepsake,
-      keepsakeNote: null,
       eventTag: envelope.eventTag ?? null,
       allowEcho: envelope.allowEcho !== false,
       psNote: null,
@@ -469,44 +542,41 @@ export async function resolveDelivery(token: string): Promise<ResolvedDeliveryRe
     }
 
     if (matched.lockType === 'dial_code' || matched.lockType === 'word_cipher') {
-      const lockedUntilMs = matched.lockedUntil ? new Date(matched.lockedUntil).getTime() : 0;
-      const retryAfterSeconds = lockedUntilMs > Date.now() ? Math.ceil((lockedUntilMs - Date.now()) / 1000) : 0;
-      return {
-        state: 'locked',
-        lockType: matched.lockType,
-        lockHint: matched.lockHint ?? '',
-        retryAfterSeconds,
-        envelope: publicEnvelope,
-        isLocalPreview: true,
-      };
+      return { state: 'locked', envelope: publicEnvelope, isLocalPreview: true };
     }
 
-    const now = new Date().toISOString();
-    await set(matched.id, { ...matched, lastAccessedAt: now }, linkStore);
-    if (detail.letter.status === 'sent') {
-      await repo.updateLetterStatus(detail.letter.id, 'opened', { openedAt: detail.letter.openedAt ?? now });
-      await repo.recordLocalEvent(detail.letter.id, 'opened');
-    }
+    if (record) await recordLocalOpen(detail, matched);
+
+    const letterPages = detail.pages.filter((p) => (p.kind ?? 'letter_page') === 'letter_page');
+    const enclosedPhotos = detail.pages.filter((p) => p.kind === 'photo');
 
     return {
       state: 'ready',
-      lockType: matched.lockType ?? 'none',
+      lockType: knownLock(matched.lockType),
       envelope: {
         ...publicEnvelope,
-        keepsakeNote: envelope.keepsakeNote ?? null,
         psNote: envelope.psNote,
         messageNote: detail.letter.messageNote,
+        desk: envelope.desk,
       },
       letter: {
         title: detail.letter.title,
         allowDownload: detail.letter.allowDownload,
         hasEcho: Boolean(detail.letter.recipientEcho),
-        pageCount: detail.pages.length,
-        pages: detail.pages.map((p) => ({
+        pageCount: letterPages.length,
+        pages: letterPages.map((p) => ({
           order: p.pageOrder,
           url: p.processedUrl,
           width: p.imageMetadata.processedWidth,
           height: p.imageMetadata.processedHeight,
+        })),
+        photos: enclosedPhotos.map((p) => ({
+          order: p.pageOrder,
+          url: p.processedUrl,
+          width: p.imageMetadata.processedWidth,
+          height: p.imageMetadata.processedHeight,
+          caption: p.caption ?? null,
+          photoDate: p.photoDate ?? null,
         })),
       },
       expiresAt: null,
@@ -514,130 +584,13 @@ export async function resolveDelivery(token: string): Promise<ResolvedDeliveryRe
     };
   }
 
-  const res = await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/resolve-delivery`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
-    body: JSON.stringify({ token }),
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-  });
-  if (!res.ok) return null;
-
-  const json = (await res.json()) as Omit<ResolvedDeliveryResult, 'isLocalPreview'>;
-  return { ...json, isLocalPreview: false } as ResolvedDeliveryResult;
-}
-
-export async function unlockDelivery(token: string, secret: string): Promise<UnlockDeliveryResponse> {
-  if (!isValidTokenFormat(token)) return { ok: false, error: 'unavailable' };
-
-  if (APP_CONFIG.mode === 'local') {
-    const tokenHash = await hashDeliveryToken(token);
-    const allKeys = await keys<string>(linkStore);
-    let matched: LocalLinkRow | null = null;
-    for (const k of allKeys) {
-      const row = await get<LocalLinkRow>(k, linkStore);
-      if (row && row.secureTokenHash === tokenHash) {
-        matched = row;
-        break;
-      }
-    }
-    if (!matched || matched.revokedAt) return { ok: false, error: 'unavailable' };
-
-    const lockedUntilMs = matched.lockedUntil ? new Date(matched.lockedUntil).getTime() : 0;
-    if (lockedUntilMs > Date.now()) {
-      return {
-        ok: false,
-        error: 'too_many_attempts',
-        retryAfterSeconds: Math.ceil((lockedUntilMs - Date.now()) / 1000),
-      };
-    }
-
-    const normalized = normalizeLockSecret(matched.lockType, secret);
-    const valid =
-      matched.lockSecretHash && matched.lockSecretSalt
-        ? await verifyLockSecretHash(normalized, matched.lockSecretHash, matched.lockSecretSalt)
-        : false;
-
-    if (!valid) {
-      const nextAttempts = (matched.failedUnlockAttempts ?? 0) + 1;
-      const retryAfterSeconds = nextAttempts >= 10 ? 300 : nextAttempts >= 5 ? 60 : 0;
-      const nextLockedUntil =
-        retryAfterSeconds > 0 ? new Date(Date.now() + retryAfterSeconds * 1000).toISOString() : null;
-      await set(matched.id, { ...matched, failedUnlockAttempts: nextAttempts, lockedUntil: nextLockedUntil }, linkStore);
-      return { ok: false, error: 'wrong_secret', retryAfterSeconds };
-    }
-
-    const now = new Date().toISOString();
-    await set(matched.id, { ...matched, failedUnlockAttempts: 0, lockedUntil: null, lastAccessedAt: now }, linkStore);
-
-    const repo = getLetterRepository();
-    const detail = await repo.getLetter(matched.letterId);
-    if (!detail) return { ok: false, error: 'unavailable' };
-    const envelope = await getEnvelope(detail.letter.id);
-    if (detail.letter.status === 'sent') {
-      await repo.updateLetterStatus(detail.letter.id, 'opened', { openedAt: detail.letter.openedAt ?? now });
-      await repo.recordLocalEvent(detail.letter.id, 'opened');
-    }
-
-    return {
-      ok: true,
-      payload: {
-        state: 'ready',
-        lockType: matched.lockType,
-        envelope: {
-          envelopeTheme: envelope.envelopeTheme,
-          stampTheme: envelope.stampTheme,
-          sealTheme: envelope.sealTheme,
-          atmosphere: envelope.atmosphere,
-          keepsake: envelope.keepsake,
-          keepsakeNote: envelope.keepsakeNote ?? null,
-          eventTag: envelope.eventTag ?? null,
-          allowEcho: envelope.allowEcho !== false,
-          psNote: envelope.psNote,
-          senderDisplayName: envelope.senderDisplayName,
-          recipientDisplayName: envelope.recipientDisplayName || detail.letter.recipientName,
-          displayDate: envelope.displayDate,
-          messageNote: detail.letter.messageNote,
-        },
-        letter: {
-          title: detail.letter.title,
-          allowDownload: detail.letter.allowDownload,
-          hasEcho: Boolean(detail.letter.recipientEcho),
-          pageCount: detail.pages.length,
-          pages: detail.pages.map((p) => ({
-            order: p.pageOrder,
-            url: p.processedUrl,
-            width: p.imageMetadata.processedWidth,
-            height: p.imageMetadata.processedHeight,
-          })),
-        },
-        expiresAt: null,
-        isLocalPreview: true,
-      },
-    };
-  }
-
-  const res = await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/unlock-delivery`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
-    body: JSON.stringify({ token, secret }),
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-  });
-
-  if (res.ok) {
-    const json = (await res.json()) as Omit<ResolvedDeliveryReady, 'isLocalPreview'>;
-    return { ok: true, payload: { ...json, isLocalPreview: false } };
-  }
-  if (res.status === 429) {
-    const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
-    return { ok: false, error: 'too_many_attempts', retryAfterSeconds: body.retryAfterSeconds ?? 60 };
-  }
-  if (res.status === 403) {
-    const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
-    return { ok: false, error: 'wrong_secret', retryAfterSeconds: body.retryAfterSeconds ?? 0 };
-  }
-  return { ok: false, error: 'unavailable' };
+  const res = await postAsRecipient('resolve-delivery', { token, record });
+  const json = (await res.json().catch(() => null)) as
+    | (ResolvedDeliveryResult & { error?: string })
+    | null;
+  if (res.status === 404 && json?.error === 'letter_unavailable') return null;
+  if (!res.ok || !json) throw new DeliveryUnreachableError();
+  return checked(json);
 }
 
 export async function recordLetterReadEvent(token: string): Promise<void> {
@@ -661,13 +614,7 @@ export async function recordLetterReadEvent(token: string): Promise<void> {
     return;
   }
 
-  await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/record-letter-event`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
-    body: JSON.stringify({ token, eventType: 'read' }),
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-  }).catch(() => {});
+  await postAsRecipient('record-letter-event', { token, eventType: 'read' }).catch(() => {});
 }
 
 export async function sendLetterEcho(
@@ -708,13 +655,12 @@ export async function sendLetterEcho(
     return { ok: false, error: 'This letter is unavailable.' };
   }
 
-  const res = await fetch(`${APP_CONFIG.supabaseUrl}/functions/v1/send-letter-echo`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: APP_CONFIG.supabaseAnonKey },
-    body: JSON.stringify({ token, message: trimmed }),
-    referrerPolicy: 'no-referrer',
-    cache: 'no-store',
-  });
+  let res: Response;
+  try {
+    res = await postAsRecipient('send-letter-echo', { token, message: trimmed });
+  } catch {
+    return { ok: false, error: 'We could not reach the post office. Your note was not lost: try again.' };
+  }
 
   if (res.ok) {
     const json = (await res.json()) as { sentAt?: string };

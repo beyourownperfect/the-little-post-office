@@ -18,13 +18,18 @@
     min-height: 100dvh;
     color: var(--color-ink-on-desk);
     overflow-x: hidden;
-    background-color: var(--color-desk-bg);
-    background-image:
-      radial-gradient(circle at 18% 0%, rgba(240, 185, 90, 0.16), transparent 42%),
-      radial-gradient(circle at 86% 14%, rgba(30, 62, 110, 0.14), transparent 44%),
-      radial-gradient(ellipse at 50% 100%, rgba(5, 16, 11, 0.7), transparent 58%),
-      radial-gradient(rgba(255, 244, 218, 0.032) 0.75px, transparent 0.75px);
-    background-size: auto, auto, auto, 14px 14px;
+  }
+
+  /* The same walnut the letters lie on, still while the page moves over it */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse 90% 80% at 56% 30%, #0000 30%, #0d050299 100%),
+      linear-gradient(#1f0d0447, #1f0d0447),
+      url('/desk/wood.webp') center / max(100vw, 1100px);
   }
 
   h1,
@@ -51,183 +56,51 @@
   font-optical-sizing: auto;
 }
 
-.font-mono-meta {
-  font-family: var(--font-mono);
-}
-
-/* Tactile antique cotton vellum sheet resting on the evergreen baize mat */
-.paper-surface {
-  background-color: var(--color-parchment);
-  background-image:
-    linear-gradient(180deg, rgba(251, 243, 226, 0.72) 0%, rgba(242, 226, 194, 0.68) 100%),
-    var(--paper-texture-parchment, none);
-  background-size: 100% 100%, cover;
-  background-position: center, center;
-  background-repeat: no-repeat, no-repeat;
+/* A sheet of old paper lying on the desk */
+.paper-surface,
+.paper-card {
+  background:
+    linear-gradient(#fbf0d6b8, #f6e6c2b8),
+    url('/desk/parch.webp') center / 900px,
+    var(--color-parchment);
   color: var(--color-ink);
-  border: 1.5px solid var(--color-vellum-edge);
-  box-shadow: var(--shadow-paper);
+  border: 0;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 26px #a8702e4d,
+    inset 0 0 3px #7a4a1c80,
+    var(--shadow-paper);
 }
 
 .paper-card {
-  background-color: var(--color-ivory);
-  background-image: linear-gradient(180deg, #fdf8ec 0%, #f3e5c8 100%);
-  color: var(--color-ink);
-  border: 1px solid var(--color-vellum-edge);
-  box-shadow: var(--shadow-soft);
-}
-
-/* Assemble with Care walnut wooden tool-tray frame */
-.walnut-tray {
-  background-color: var(--color-walnut);
-  background-image:
-    linear-gradient(180deg, rgba(255, 222, 178, 0.08) 0%, rgba(25, 12, 4, 0.25) 100%),
-    repeating-linear-gradient(90deg, rgba(255, 240, 210, 0.025) 0 3px, transparent 3px 11px);
-  border: 2px solid #8c5c36;
   box-shadow:
-    inset 0 2px 6px rgba(18, 8, 2, 0.45),
-    0 14px 30px rgba(4, 12, 8, 0.4);
+    inset 0 0 18px #a8702e40,
+    inset 0 0 2px #7a4a1c80,
+    var(--shadow-soft);
 }
 
-/* Sewn evergreen cutting mat border */
+/* The wooden keepsake tray, and the navy felt it is lined with */
+.walnut-tray {
+  background:
+    linear-gradient(180deg, #ffdeb21f, #190c0440),
+    url('/desk/wood.webp') center / 700px,
+    var(--color-walnut);
+  border: 0;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 #ffd9a640,
+    var(--shadow-paper);
+}
+
 .baize-mat {
-  background-color: var(--color-desk-elevated);
-  border: 1.5px dashed rgba(200, 154, 63, 0.45);
-  box-shadow: inset 0 2px 12px rgba(5, 15, 10, 0.45);
+  background: radial-gradient(rgba(255, 255, 255, 0.035) 0.75px, transparent 0.75px) 0 0 / 5px 5px, #243049;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 6px 16px #070b14b3, inset 0 0 3px #070b14;
 }
 
-/* Classic Par Avion diagonal airmail stripe */
-.airmail-stripe {
-  height: 7px;
-  background: repeating-linear-gradient(
-    -45deg,
-    #961e26 0px,
-    #961e26 12px,
-    #f5e9d0 12px,
-    #f5e9d0 20px,
-    #1e3e6e 20px,
-    #1e3e6e 32px,
-    #f5e9d0 32px,
-    #f5e9d0 40px
-  );
-}
+@media (prefers-reduced-motion: reduce) {
 
-/* Subtle brass hairline divider */
-.brass-rule {
-  border-color: rgba(200, 154, 63, 0.38);
-}
-
-/* Postage stamp accent frame */
-.stamp-frame {
-  border: 2px dashed rgba(150, 30, 38, 0.78);
-  background-color: #fbf3e2;
-  color: #961e26;
-  box-shadow: inset 0 0 0 2px #fbf3e2, inset 0 0 0 3px rgba(200, 154, 63, 0.58);
-}
-
-/* Brass hairline frame with filigree corner dots */
-.brass-filigree-frame {
-  position: relative;
-  border: 1px solid rgba(200, 154, 63, 0.74);
-}
-
-.brass-filigree-frame::before,
-.brass-filigree-frame::after {
-  content: '';
-  position: absolute;
-  inset: -3.5px;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, #c89a3f 2.8px, transparent 3px),
-    radial-gradient(circle, #c89a3f 2.8px, transparent 3px);
-  background-repeat: no-repeat;
-  background-size: 7px 7px;
-}
-
-.brass-filigree-frame::before {
-  background-position: top left, top right;
-}
-
-.brass-filigree-frame::after {
-  background-position: bottom left, bottom right;
-}
-
-/* Micro-interactions & tactile game feel */
-@keyframes deskShake {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  20% {
-    transform: translate(-2px, 3px);
-  }
-  45% {
-    transform: translate(2px, -2px);
-  }
-  70% {
-    transform: translate(-1px, 1px);
-  }
-}
-
-.animate-desk-shake {
-  animation: deskShake 240ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
-@keyframes stampThump {
-  0% {
-    transform: scale(1.5) rotate(-14deg);
-    opacity: 0.35;
-  }
-  65% {
-    transform: scale(0.92) rotate(-5deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(-5deg);
-    opacity: 1;
-  }
-}
-
-.animate-stamp-thump {
-  animation: stampThump 280ms ease-out forwards;
-}
-
-@keyframes shardBurst {
-  0% {
-    transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--dx, 32px), var(--dy, 24px)) rotate(var(--rot, 120deg)) scale(0.3);
-    opacity: 0;
-  }
-}
-
-.wax-shard {
-  position: absolute;
-  width: 8px;
-  height: 7px;
-  border-radius: 2px 5px 2px 4px;
-  pointer-events: none;
-  animation: shardBurst 660ms ease-out forwards;
-}
-
-@keyframes keepsakeFlutter {
-  0% {
-    transform: translate(0, 0) rotate(0deg) scale(0.7);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--kx, 68px), var(--ky, 52px)) rotate(var(--kr, 180deg)) scale(1);
-    opacity: 1;
-  }
-}
-
-.animate-keepsake-flutter {
-  animation: keepsakeFlutter 1100ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -239,4 +112,53 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* A desk letter lying face up: the same envelope the scenes draw */
+.desk-envelope {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 460px);
+  aspect-ratio: 1.72;
+  margin: 6px auto 14px;
+  padding: 12% 10% 8%;
+  transform: rotate(-1.4deg);
+  background:
+    linear-gradient(200deg, #fffaf0cc, #e6d9bfcc),
+    url('/desk/parch.webp') center / 900px;
+  color: #33190c;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 2px #7a5a3080,
+    0 1px 1px #fff3 inset,
+    -6px 14px 22px #0d0502a6;
+}
+.desk-envelope-name {
+  max-width: 100%;
+  padding: 0 0.3em 0.1em;
+  border-bottom: 1.5px solid #b98f5c;
+  font: clamp(30px, 9vw, 46px) / 1.25 'Nothing You Could Do', cursive;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desk-envelope-stamp {
+  position: absolute;
+  top: 8%;
+  right: 5%;
+  width: 17%;
+  height: auto;
+  transform: rotate(-3deg);
+  filter: drop-shadow(0 1px 1px #0005);
+}
+.desk-envelope-from {
+  position: absolute;
+  top: 9%;
+  left: 6%;
+  max-width: 60%;
+  font: 18px 'Nothing You Could Do', cursive;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

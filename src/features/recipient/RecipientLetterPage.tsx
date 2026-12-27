@@ -1,45 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShieldAlert, Volume2, VolumeX } from 'lucide-react';
-import { AtmosphereMat } from '../../components/AtmosphereMat';
-import type { AtmosphereId, EnvelopeConfig } from '../../domain/envelope';
+import { Button } from '../../components/Button';
+import { isPuzzle } from '../../domain/envelope';
 import { isFoleyMuted, setFoleyMuted } from '../../domain/foley';
 import {
   recordLetterReadEvent,
   resolveDelivery,
-  unlockDelivery,
   type ResolvedDeliveryReady,
   type ResolvedDeliveryResult,
 } from '../../services/deliveryService';
-import { LetterOpeningWorkbench } from '../desk-opening/LetterOpeningWorkbench';
-import { BrassDialLock } from '../puzzle-lock/BrassDialLock';
-import { MendedSealPuzzle } from '../puzzle-lock/MendedSealPuzzle';
-import { TypewriterWordLock } from '../puzzle-lock/TypewriterWordLock';
+import { OpeningDesk } from '../desk/OpeningDesk';
+import { deliveredLetter } from '../desk/letterSource';
 import { InTransitCubby } from './InTransitCubby';
 import { LetterReader } from './LetterReader';
 
-type Stage = 'loading' | 'unavailable' | 'in_transit' | 'locked' | 'jigsaw' | 'opening' | 'reading';
+type Stage = 'loading' | 'unreachable' | 'unavailable' | 'in_transit' | 'locked' | 'opening' | 'reading';
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReduced(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
-  return reduced;
+interface RecipientLetterPageProps {
+  /** Set only for the sender's own preview: nothing is recorded and nothing can be sent back. */
+  previewToken?: string;
 }
 
-export function RecipientLetterPage() {
-  const { token } = useParams<{ token: string }>();
-  const reducedMotion = usePrefersReducedMotion();
-
+export function RecipientLetterPage({ previewToken }: RecipientLetterPageProps = {}) {
+  const params = useParams<{ token: string }>();
+  const token = previewToken ?? params.token;
+  const isPreview = Boolean(previewToken);
   const [stage, setStage] = useState<Stage>('loading');
   const [result, setResult] = useState<ResolvedDeliveryResult | null>(null);
   const [readyPayload, setReadyPayload] = useState<ResolvedDeliveryReady | null>(null);
+  const [deskFailed, setDeskFailed] = useState(false);
   const [muted, setMuted] = useState(isFoleyMuted());
 
   useEffect(() => {
@@ -58,7 +48,13 @@ export function RecipientLetterPage() {
       return;
     }
     setStage('loading');
-    const resolved = await resolveDelivery(token);
+    let resolved: ResolvedDeliveryResult | null;
+    try {
+      resolved = await resolveDelivery(token, { record: !isPreview });
+    } catch {
+      setStage('unreachable');
+      return;
+    }
     if (!resolved) {
       setStage('unavailable');
       return;
@@ -70,33 +66,52 @@ export function RecipientLetterPage() {
       setStage('locked');
     } else {
       setReadyPayload(resolved);
-      setStage(resolved.lockType === 'seal_jigsaw' ? 'jigsaw' : 'opening');
+      setStage('opening');
     }
-  }, [token]);
+  }, [token, isPreview]);
 
   useEffect(() => {
     void loadDelivery();
   }, [loadDelivery]);
 
-  async function handleAttemptUnlock(secret: string) {
-    if (!token) return { ok: false, error: 'unavailable' };
-    const response = await unlockDelivery(token, secret);
-    if (response.ok) {
-      setReadyPayload(response.payload);
-      window.setTimeout(() => setStage('opening'), 450);
-      return { ok: true };
+  /** Image links expire after 30 minutes. Fetches fresh ones without counting as another opening. */
+  const renewImages = useCallback(async (): Promise<ResolvedDeliveryReady | null> => {
+    if (!token) return null;
+    try {
+      const resolved = await resolveDelivery(token, { record: false });
+      if (resolved?.state !== 'ready') return null;
+      setReadyPayload(resolved);
+      return resolved;
+    } catch {
+      return null;
     }
-    return {
-      ok: false,
-      error: response.error,
-      retryAfterSeconds: response.retryAfterSeconds,
-    };
+  }, [token]);
+
+  const readRecorded = useRef(false);
+  function recordRead() {
+    if (!token || isPreview || readRecorded.current) return;
+    readRecorded.current = true;
+    void recordLetterReadEvent(token);
   }
 
   function handleEnterReading() {
     setStage('reading');
-    if (token) void recordLetterReadEvent(token);
+    recordRead();
   }
+
+  /** Without 3D there is no desk to open the letter on, so it is shown as plain pages. */
+  function handleNoDesk() {
+    setDeskFailed(true);
+    handleEnterReading();
+  }
+
+  const payloadRef = useRef(readyPayload);
+  payloadRef.current = readyPayload;
+  const hasLetter = readyPayload !== null;
+  const deskSource = useMemo(
+    () => (hasLetter ? deliveredLetter(() => payloadRef.current!, renewImages) : null),
+    [hasLetter, renewImages],
+  );
 
   function toggleSound() {
     const next = !muted;
@@ -104,37 +119,35 @@ export function RecipientLetterPage() {
     setFoleyMuted(next);
   }
 
-  const atmosphere: AtmosphereId =
-    readyPayload?.envelope.atmosphere ?? result?.envelope.atmosphere ?? 'winter_hearth';
-
-  const envelopeConfig: EnvelopeConfig | null = readyPayload
-    ? {
-        envelopeTheme: readyPayload.envelope.envelopeTheme,
-        stampTheme: readyPayload.envelope.stampTheme,
-        sealTheme: readyPayload.envelope.sealTheme,
-        atmosphere: readyPayload.envelope.atmosphere,
-        keepsake: readyPayload.envelope.keepsake,
-        keepsakeNote: readyPayload.envelope.keepsakeNote,
-        eventTag: readyPayload.envelope.eventTag,
-        allowEcho: readyPayload.envelope.allowEcho,
-        psNote: readyPayload.envelope.psNote,
-        senderDisplayName: readyPayload.envelope.senderDisplayName,
-        recipientDisplayName: readyPayload.envelope.recipientDisplayName,
-        displayDate: readyPayload.envelope.displayDate,
+  const desk = !deskFailed && deskSource && readyPayload && (stage === 'opening' || stage === 'reading') && (
+    <OpeningDesk
+      source={deskSource}
+      puzzle={isPuzzle(readyPayload.lockType) ? readyPayload.lockType : null}
+      puzzleLevel={readyPayload.envelope.desk?.puzzleLevel ?? 0}
+      hidden={stage === 'reading'}
+      onReadLetter={recordRead}
+      onUnsupported={handleNoDesk}
+      onSkip={handleEnterReading}
+      afterwards={
+        <button type="button" className="desk-btn" onClick={handleEnterReading}>
+          {isPreview ? 'Keep it' : 'Keep it or write back'}
+        </button>
       }
-    : null;
+    />
+  );
+  if (desk && stage === 'opening') return desk;
 
   return (
-    <div className="relative min-h-[calc(100dvh-7px)] w-full">
-      <AtmosphereMat atmosphere={atmosphere} />
-
+    <>
+    {desk}
+    <div className="relative min-h-[100dvh] w-full">
       <div className="relative z-10 mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-8">
-        <div className="flex justify-end pb-3">
+        <div className="flex justify-end gap-2 pb-3">
           <button
             type="button"
             onClick={toggleSound}
             aria-label={muted ? 'Turn sound on' : 'Mute sound'}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#c89a3f]/50 bg-[#0e261d]/85 px-3 text-xs font-mono-meta text-[#f5ebd4] hover:bg-[#1d4737] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#c89a3f]/50 bg-[#1c0f07]/85 px-3.5 text-[13px] font-semibold text-[#f5ebd4] hover:bg-[#4a2c18] cursor-pointer"
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5 text-[#f0b95a]" aria-hidden="true" />}
             <span>{muted ? 'Muted' : 'Sound on'}</span>
@@ -143,14 +156,25 @@ export function RecipientLetterPage() {
 
         {stage === 'loading' && (
           <div className="py-24 text-center text-sm text-[#cfcfc1]">
-            Checking the correspondence tray…
+            Fetching your letter…
+          </div>
+        )}
+
+        {stage === 'unreachable' && (
+          <div className="mx-auto max-w-md py-12">
+            <div role="alert" className="paper-surface p-8 text-center space-y-3">
+              <h1 className="text-2xl font-medium text-[#1c1b18]">We couldn&apos;t fetch your letter</h1>
+              <p className="text-sm text-[#5c4e3c]">
+                Your link is fine to keep. Check your connection, then try again.
+              </p>
+              <Button onClick={() => void loadDelivery()}>Try again</Button>
+            </div>
           </div>
         )}
 
         {stage === 'unavailable' && (
           <div className="mx-auto max-w-md py-12">
-            <div className="paper-surface rounded-[14px] overflow-hidden text-center">
-              <div className="airmail-stripe w-full" aria-hidden="true" />
+            <div className="paper-surface overflow-hidden text-center">
               <div className="p-8 space-y-3">
                 <ShieldAlert className="mx-auto h-9 w-9 text-[#961e26]" aria-hidden="true" />
                 <h1 className="text-2xl font-medium text-[#1c1b18]">This letter is unavailable</h1>
@@ -170,64 +194,29 @@ export function RecipientLetterPage() {
           />
         )}
 
-        {stage === 'locked' && result?.state === 'locked' && (
-          <div className="space-y-6 py-4">
-            <div className="text-center space-y-1">
-              <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
-                Protected Parcel
+        {stage === 'locked' && (
+          <div className="mx-auto max-w-md py-12">
+            <div className="paper-surface p-8 text-center space-y-3">
+              <h1 className="text-2xl font-medium text-[#1c1b18]">This letter has an older lock</h1>
+              <p className="text-sm text-[#5c4e3c]">
+                The code and word locks have been retired, so it can&apos;t be opened with this link. Ask
+                {result?.envelope.senderDisplayName ? ` ${result.envelope.senderDisplayName} ` : ' the sender '}
+                to pack it again and send you a new one.
               </p>
-              <h1 className="text-3xl font-medium text-[#fbf3e2]">
-                {result.envelope.recipientDisplayName
-                  ? `A letter for ${result.envelope.recipientDisplayName}`
-                  : 'A sealed letter awaits you'}
-              </h1>
-              {result.envelope.senderDisplayName && (
-                <p className="text-sm text-[#cfcfc1]">From {result.envelope.senderDisplayName}</p>
-              )}
             </div>
-
-            {result.lockType === 'dial_code' ? (
-              <BrassDialLock
-                hint={result.lockHint}
-                initialRetryAfterSeconds={result.retryAfterSeconds}
-                onAttemptUnlock={handleAttemptUnlock}
-              />
-            ) : (
-              <TypewriterWordLock
-                hint={result.lockHint}
-                initialRetryAfterSeconds={result.retryAfterSeconds}
-                onAttemptUnlock={handleAttemptUnlock}
-              />
-            )}
           </div>
-        )}
-
-        {stage === 'jigsaw' && readyPayload && (
-          <div className="space-y-6 py-4">
-            <MendedSealPuzzle
-              hint={readyPayload.envelope.messageNote ?? 'Mend the seal to open your letter'}
-              onComplete={() => setStage('opening')}
-            />
-          </div>
-        )}
-
-        {stage === 'opening' && readyPayload && envelopeConfig && (
-          <LetterOpeningWorkbench
-            envelope={envelopeConfig}
-            messageNote={readyPayload.envelope.messageNote}
-            reducedMotion={reducedMotion}
-            onComplete={handleEnterReading}
-          />
         )}
 
         {stage === 'reading' && readyPayload && (
           <LetterReader
-            shareToken={token}
+            shareToken={isPreview ? undefined : token}
             payload={readyPayload}
-            onFoldBack={() => setStage('opening')}
+            onRenewImages={renewImages}
+            onFoldBack={deskFailed ? undefined : () => setStage('opening')}
           />
         )}
       </div>
     </div>
+    </>
   );
 }

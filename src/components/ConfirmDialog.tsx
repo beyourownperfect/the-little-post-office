@@ -40,10 +40,9 @@ export function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06150f]/75 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#140a04]/75 p-4 backdrop-blur-[2px]"
     >
-      <div className="paper-surface w-full max-w-md rounded-[12px] overflow-hidden">
-        <div className="airmail-stripe w-full" aria-hidden="true" />
+      <div className="paper-surface w-full max-w-md overflow-hidden">
         <div className="p-6 space-y-4">
           <h2 id="confirm-dialog-title" className="text-xl font-medium text-[#1c1b18]">
             {title}

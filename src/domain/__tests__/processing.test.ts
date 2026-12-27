@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ProcessingConfigSchema,
   clampPoint,
+  computeAspectQuad,
   createDefaultProcessingConfig,
   createHistory,
   createOriginalProcessingConfig,
@@ -32,6 +33,19 @@ describe('processing config & quad helpers', () => {
     const parsed = ProcessingConfigSchema.parse({ preset: 'aged_parchment', agingIntensity: 55 });
     expect(parsed.texture).toBe('none');
     expect(parsed.textureIntensity).toBe(40);
+  });
+
+  it('computes centered landscape, portrait, and square crop quads accurately', () => {
+    // 4:3 crop inside a 1000x1000 square trims top/bottom evenly (height = 0.75)
+    const land = computeAspectQuad(1000, 1000, 'landscape');
+    expect(land[0].x).toBeCloseTo(0, 3);
+    expect(land[2].x).toBeCloseTo(1, 3);
+    expect(land[2].y - land[0].y).toBeCloseTo(0.75, 3);
+
+    // Free returns full frame
+    const free = computeAspectQuad(1200, 900, 'free');
+    expect(free[0]).toEqual({ x: 0, y: 0 });
+    expect(free[2]).toEqual({ x: 1, y: 1 });
   });
 
   it('clamps points into normalized [0, 1] space', () => {

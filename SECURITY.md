@@ -46,7 +46,7 @@ Configured via `_headers` (Cloudflare Pages) or `vercel.json` (Vercel):
   Cache-Control: no-store
 ```
 
-*(Note: refine CSP directives during Phase 1/3 if Vite PWA worker, self-hosted fonts, or Phaser require specific adjustments — e.g., `worker-src 'self' blob:` — while keeping `script-src` strict without `unsafe-eval`.)*
+*(Note: refine CSP directives during Phase 1/3 if Vite PWA worker, or self-hosted fonts require specific adjustments — e.g., `worker-src 'self' blob:` — while keeping `script-src` strict without `unsafe-eval`.)*
 
 ## 4. Privacy Commitments
 

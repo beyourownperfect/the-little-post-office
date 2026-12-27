@@ -1,13 +1,25 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { Plugin } from 'vite';
 
 const nodeProcess = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
 const basePath = nodeProcess?.env?.VITE_BASE_PATH ?? '/';
 
+/** Lets the server tests run the real Edge Functions against an in-memory database. */
+const memoryPostOffice: Plugin = {
+  name: 'memory-post-office',
+  enforce: 'pre',
+  transform: (code, id) =>
+    nodeProcess?.env?.VITEST && id.includes('/supabase/functions/')
+      ? code.replace(/https:\/\/esm\.sh\/@supabase\/supabase-js@[\d.]+/, '/tests/server/postOffice.ts')
+      : undefined,
+};
+
 export default defineConfig({
   base: basePath,
   plugins: [
+    memoryPostOffice,
     react(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -16,8 +28,8 @@ export default defineConfig({
         name: 'The Little Post Office',
         short_name: 'Post Office',
         description: 'A quiet digital home for handwritten letters.',
-        theme_color: '#0C251D',
-        background_color: '#123328',
+        theme_color: '#1a0f08',
+        background_color: '#2a170c',
         display: 'standalone',
         start_url: basePath,
         scope: basePath,
@@ -42,6 +54,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webp}'],
+        // The desk's pictures and sounds are kept once they have been used, not fetched up front
+        globIgnores: ['desk/**'],
         navigateFallbackDenylist: [/^\/l\//],
         runtimeCaching: [
           {
@@ -53,12 +67,12 @@ export default defineConfig({
             handler: 'NetworkOnly',
           },
           {
-            urlPattern: /\/textures\/.*\.webp$/i,
+            urlPattern: /\/(textures|desk)\/.*\.(webp|jpg)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'paper-textures',
               expiration: {
-                maxEntries: 10,
+                maxEntries: 20,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
             },
@@ -74,6 +88,7 @@ export default defineConfig({
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
           'supabase-vendor': ['@supabase/supabase-js'],
           'ui-vendor': ['lucide-react', 'zod'],
+          'motion-vendor': ['motion'],
         },
       },
     },

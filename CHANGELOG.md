@@ -5,6 +5,68 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Sema
 
 ## [Unreleased]
 
+### The Letter Desk (2026-12-27)
+#### Added
+- One 3D desk for both ends of a letter. Senders tuck in keepsakes, fold, seal, clamp and stamp it by hand (`/letters/:id/envelope`). Recipients do the same steps in reverse, then read it up close with zoom, panning and page turning.
+- The sender's own handwriting is lifted off the photograph and laid on old paper. "Original photo" always shows the untouched page, and the stored original never changes.
+- Six keepsakes (your own photo, forget-me-nots, friendship band, peacock feather, paper monkey, mixtape), three papers and five Indian stamps.
+- Two puzzles the sender can put in front of a letter: the letter box and the music box, each with a harder version, hints and the answer. They hold no secret.
+- Recorded sounds for each step, and fire, river, ocean or rain in the background. Background sound switches off separately and has its own volume. Credits are under Sound.
+- "Do this step" and a Details form cover everything without dragging. The form also stands in for the desk where a browser cannot draw 3D.
+- The home page is the desk itself, with a sealed sample letter to open without signing in.
+- `three` 0.128.0 (MIT), loaded only with the desk or the music box.
+
+#### Changed
+- Every other screen now sits on the same walnut desk and old paper.
+- Letters packed before the desk open on it with a plain layout. Without 3D, a letter opens as plain pages.
+- `zod` 4, `vitest` 5 and `jsdom` upgraded.
+- Choices save themselves while packing.
+
+#### Fixed
+- If the envelope's saved details cannot be fetched, the app says so instead of starting from a blank envelope that could be saved over the real one.
+
+#### Removed
+- The packing form, sealing steps and home page demo the desk replaces (`EnvelopePackagingPage`, `SealingStageCanvas`, `HoldToSealButton`, `SampleParcelDemo`), and the workbench opening (`LetterOpeningWorkbench`).
+- The brass dial, typewriter word and mended seal, with the `unlock-delivery` function. A link that still has a code or word lock says so and asks for the letter to be packed again.
+- The older envelope themes, stamps, wax seals, moods and pressed keepsakes. Their database columns and saved data stay as they are.
+- The development sign-in bypass, and planning notes for the retired design.
+
+#### Database
+- `20261228000001_letter_desk.sql` adds `envelopes.desk` and allows the two puzzles in `delivery_links.lock_type`.
+
+### Sealed Letters & Dependable Delivery (2026-12-27)
+#### Changed
+- **Sealing is final.** Once a letter is sent, its pages, envelope, note and stored images cannot change. To edit it, the sender revokes the link first, then seals it again. Enforced by database and storage policies, not only by the screens (`20261227000001_sealed_letters.sql`).
+- "New link" keeps the puzzle lock, clue and delivery time (`rotate` action in `manage-delivery-link`). Re-sealing a revoked letter starts from its previous lock and time, and asks for the code again.
+- The sender's preview moved to `/letters/:id/preview`. It is not recorded as an opening and cannot use up the one-shot note back.
+- Deleting a sent letter stops its link first, then removes its files and records.
+
+#### Fixed
+- A dropped connection, slow reply or server fault now offers "Try again" on the recipient's page. "This letter is unavailable" is shown only when that is true. Puzzle locks no longer call a dropped connection a wrong code.
+- Letter images renew their 30-minute links when needed, without solving the lock again. Downloads and offline backups renew them too.
+- If making a new link fails partway, the old link keeps working.
+- Pages can be reordered when photographs were added before them.
+- Scheduled delivery works in local workspace mode.
+
+#### Security
+- A page can only point at image files stored under its own letter. Before this, a signed-in sender who knew the path of another sender's image could have had it delivered.
+
+#### Added
+- Playwright send-to-open tests (`npm run test:e2e`) and server tests that run the real migrations and Edge Functions in an in-memory Postgres (`tests/server/`, part of `npm run test`). New dev-only packages: `@playwright/test`, `@electric-sql/pglite`.
+
+### Tactile Sealing Animations, Cropper Polish, Full-Page Fit, Foley & Tucked Prints (2026-12-25)
+#### Added
+- Installed `motion` (`motion/react`) wrapped in `<MotionConfig reducedMotion="user">` for spring-damped tactile interactions.
+- Built progressive 4-stage sealing canvas (`src/features/envelope/SealingStageCanvas.tsx`): nothing appears before you place it — open flap + 3D letter fold/slide inside, spring-dropped postage stamp onto dashed target, brass postmark canceller slamming down to leave wet dark ink, and molten wax pool blooming beneath a lowering brass die during Hold-to-Seal. Added `flapOpen`, `showStamp`, `showPostmark`, `freshPostmark`, and `showSeal` props to `EnvelopePreview.tsx`.
+- Added enclosed old photographs ("Tucked Prints") via additive migration `20261225000003_enclosed_photos.sql` (`kind`, `caption`, `photo_date` on `letter_pages`), separate upload section in `LetterPagesPage.tsx` (no aging filter over real faces), updated `resolve-delivery` (v5) / `unlock-delivery` (v3), and created `src/features/recipient/EnclosedPrintsGallery.tsx` (fanned matte prints with 3D spring flip to read the caption & date on the back). Also included tucked prints in archival `.html` exports.
+- Added `computeAspectQuad` (`Free`, `Portrait 3:4`, `Landscape 4:3`, `Square 1:1`) in `src/domain/processing.ts` and frame-shape buttons in `ProcessPageEditor.tsx`.
+- Added dedicated foley sounds in `src/domain/foley.ts`: `playLetterFold`, `playLetterUnfold`, `playEnvelopeOpen`, `playPhotoFlip`, `playPaperSelect`, and `playWaxPool`.
+
+#### Fixed
+- Fixed clipped crop corner handles in `CropQuadOverlay.tsx` by switching the SVG overlay to `overflow-visible` inside a padded exact-aspect-ratio frame (works cleanly for portrait, square, and landscape photos).
+- Defaulted `LetterReader.tsx` to true full-page `Fit` mode (`max-h-[calc(100dvh-210px)]`) so the entire handwritten page is visible immediately on first open; zoom expands smoothly from there, and added `mb-28` bottom clearance so the floating control bar never overlaps the footer actions.
+- Fixed inaudible Web Audio foley by routing through a `DynamicsCompressorNode` + master gain (`0.9`), boosting acoustic levels, and unlocking `AudioContext` on the first user gesture (`src/app/App.tsx`).
+
 ### Real Paper Textures — Parchment, Tri-Fold & Crumpled Overlays (2026-12-25)
 #### Added
 - Added 3 lightweight blank WebP paper textures in `public/textures/` (`parchment.webp` `43 kB`, `trifold.webp` `9 kB`, `crumpled.webp` `25 kB` — `78 kB` total), precached by Workbox (`globPatterns` includes `webp`) for instant first-load offline use alongside `CacheFirst`.

@@ -1,38 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ENVELOPE_THEME_LIST,
-  EnvelopeConfigSchema,
-  SEAL_THEME_LIST,
-  STAMP_THEME_LIST,
-  createDefaultEnvelopeConfig,
-} from '../envelope';
+import { DeskLayoutSchema, EnvelopeConfigSchema, createDefaultEnvelopeConfig } from '../envelope';
 
-describe('envelope domain catalog & validation', () => {
-  it('provides 6 envelope themes, 6 stamps, and 6 wax seals', () => {
-    expect(ENVELOPE_THEME_LIST).toHaveLength(6);
-    expect(STAMP_THEME_LIST).toHaveLength(6);
-    expect(SEAL_THEME_LIST).toHaveLength(6);
-  });
-
-  it('creates a valid default envelope config', () => {
+describe('envelope', () => {
+  it('starts as a valid envelope with a plain layout', () => {
     const def = createDefaultEnvelopeConfig({ recipientDisplayName: 'Meera' });
-    const parsed = EnvelopeConfigSchema.safeParse(def);
-    expect(parsed.success).toBe(true);
-    expect(def.envelopeTheme).toBe('par_avion_airmail');
-    expect(def.sealTheme).toBe('oxblood_quill');
+    expect(EnvelopeConfigSchema.parse(def)).toEqual(def);
+    expect(def).toMatchObject({ recipientDisplayName: 'Meera', stampTheme: 'peacock_mitrata' });
+    expect(def.desk.keepsakes).toEqual([]);
   });
 
-  it('rejects unknown themes and overly long names', () => {
-    expect(
-      EnvelopeConfigSchema.safeParse({
-        envelopeTheme: 'neon_cyberpunk',
-      }).success,
-    ).toBe(false);
+  it('refuses overly long names', () => {
+    expect(EnvelopeConfigSchema.safeParse({ senderDisplayName: 'A'.repeat(81) }).success).toBe(false);
+  });
 
-    expect(
-      EnvelopeConfigSchema.safeParse({
-        senderDisplayName: 'A'.repeat(81),
-      }).success,
-    ).toBe(false);
+  it('opens an envelope from before the desk with the first stamp and a plain layout', () => {
+    const old = { stampTheme: 'banyan_bird', envelopeTheme: 'registered_post', desk: null };
+    expect(EnvelopeConfigSchema.parse(old)).toMatchObject({
+      stampTheme: 'peacock_mitrata',
+      desk: { paper: 'parchment', keepsakes: [] },
+    });
+  });
+
+  it('keeps a desk layout as it was packed, and rejects one that could not have been', () => {
+    const layout = {
+      paper: 'parchment',
+      keepsakes: [{ id: 'monkey', x: 0.7, y: 0.1, r: -0.1 }],
+      stamp: { x: 1, y: 0.4, r: 0 },
+      puzzleLevel: 1,
+    };
+    expect(DeskLayoutSchema.parse(layout)).toEqual(layout);
+    expect(DeskLayoutSchema.safeParse({ ...layout, paper: 'plastic' }).success).toBe(false);
+    expect(DeskLayoutSchema.safeParse({ ...layout, keepsakes: [{ id: 'tea', x: 0, y: 0, r: 0 }] }).success).toBe(false);
   });
 });

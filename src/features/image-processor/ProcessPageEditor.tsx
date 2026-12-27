@@ -13,6 +13,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { Button } from '../../components/Button';
+import { SealedNotice } from '../../components/SealedNotice';
+import { isLetterSealed } from '../../domain/letter';
 import { detectPaperQuadFromImageData } from '../../domain/edgeDetect';
 import { isValidCropQuad } from '../../domain/homography';
 import { MAX_PROCESSED_LONG_EDGE } from '../../domain/page';
@@ -22,6 +24,7 @@ import {
   PAPER_PRESET_LIST,
   PAPER_TEXTURES,
   PAPER_TEXTURE_LIST,
+  computeAspectQuad,
   configsEqual,
   createHistory,
   createOriginalProcessingConfig,
@@ -29,12 +32,14 @@ import {
   redoHistory,
   rotateQuad90,
   undoHistory,
+  type CropAspectPreset,
   type CropQuad,
   type HistoryState,
   type PaperTextureId,
   type ProcessingConfig,
   type ProcessingPresetId,
 } from '../../domain/processing';
+import { playPaperSelect } from '../../domain/foley';
 import {
   canvasToCleanBlob,
   decodeImageNormalized,
@@ -53,6 +58,7 @@ export function ProcessPageEditor() {
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
+  const [sealed, setSealed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -95,12 +101,17 @@ export function ProcessPageEditor() {
           setError('Letter not found.');
           return;
         }
-        const idx = detail.pages.findIndex((p) => p.id === pageId);
-        const page = detail.pages[idx];
+        if (isLetterSealed(detail.letter.status)) {
+          if (!cancelled) setSealed(true);
+          return;
+        }
+        const page = detail.pages.find((p) => p.id === pageId);
         if (!page) {
           setError('Page not found.');
           return;
         }
+        const letterPages = detail.pages.filter((p) => p.kind !== 'photo');
+        const idx = Math.max(0, letterPages.findIndex((p) => p.id === pageId));
         const originalBlob = await repo.getPageOriginalBlob(letterId!, pageId!);
         const decoded = await decodeImageNormalized(originalBlob);
         if (cancelled) return;
@@ -205,6 +216,7 @@ export function ProcessPageEditor() {
 
   function handlePresetSelect(presetId: ProcessingPresetId) {
     if (!config) return;
+    playPaperSelect();
     const preset = PAPER_PRESETS[presetId];
     commitConfig({
       ...config,
@@ -215,12 +227,20 @@ export function ProcessPageEditor() {
 
   function handleTextureSelect(textureId: PaperTextureId) {
     if (!config) return;
+    playPaperSelect();
     const meta = PAPER_TEXTURES[textureId];
     commitConfig({
       ...config,
       texture: textureId,
       textureIntensity: textureId === 'none' ? 0 : config.textureIntensity || meta.defaultIntensity,
     });
+  }
+
+  function handleAspectPreset(preset: CropAspectPreset) {
+    if (!config || !originalCanvas) return;
+    playPaperSelect();
+    const quad = computeAspectQuad(rotatedSize.w, rotatedSize.h, preset);
+    commitConfig({ ...config, cropQuad: quad });
   }
 
   function handleRotate(direction: 'cw' | 'ccw') {
@@ -310,6 +330,8 @@ export function ProcessPageEditor() {
     }
   }
 
+  if (sealed) return <SealedNotice letterId={letterId ?? ''} />;
+
   if (loading) {
     return (
       <div className="py-16 text-center text-sm text-[#d6cbb3]">
@@ -320,7 +342,7 @@ export function ProcessPageEditor() {
 
   if (!originalCanvas || !config) {
     return (
-      <div className="paper-surface mx-auto max-w-md rounded-[14px] p-8 text-center">
+      <div className="paper-surface mx-auto max-w-md p-8 text-center">
         <p className="text-[var(--color-ink)]">{error ?? 'Could not load editor.'}</p>
         <div className="mt-4">
           <Link to={`/letters/${letterId ?? ''}/pages`} className="text-sm font-medium text-[var(--color-terracotta)] underline">
@@ -353,7 +375,7 @@ export function ProcessPageEditor() {
             variant="ghost"
             size="sm"
             aria-label="Undo"
-            className="!text-[#fbf4e4] hover:!bg-[#194234]"
+            className="!text-[#fbf4e4] hover:!bg-[#4a2c18]"
             disabled={!history || history.past.length === 0}
             onClick={handleUndo}
           >
@@ -363,7 +385,7 @@ export function ProcessPageEditor() {
             variant="ghost"
             size="sm"
             aria-label="Redo"
-            className="!text-[#fbf4e4] hover:!bg-[#194234]"
+            className="!text-[#fbf4e4] hover:!bg-[#4a2c18]"
             disabled={!history || history.future.length === 0}
             onClick={handleRedo}
           >
@@ -401,7 +423,7 @@ export function ProcessPageEditor() {
               className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'finish'
                   ? 'bg-[#fbf4e4] text-[#1c1b18] border border-[#c49a48]/80 shadow-sm'
-                  : 'bg-[#0c251d]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#194234]'
+                  : 'bg-[#1c0f07]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#4a2c18]'
               }`}
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -413,7 +435,7 @@ export function ProcessPageEditor() {
               className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors cursor-pointer ${
                 mode === 'crop'
                   ? 'bg-[#fbf4e4] text-[#1c1b18] border border-[#c49a48]/80 shadow-sm'
-                  : 'bg-[#0c251d]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#194234]'
+                  : 'bg-[#1c0f07]/75 text-[#e7dcc5] border border-[#c49a48]/40 hover:bg-[#4a2c18]'
               }`}
             >
               <Crop className="h-4 w-4" aria-hidden="true" />
@@ -421,7 +443,7 @@ export function ProcessPageEditor() {
             </button>
           </div>
 
-          <div className="paper-surface rounded-[14px] p-3 sm:p-5">
+          <div className="paper-surface p-3 sm:p-5">
             {mode === 'crop' ? (
               <CropQuadOverlay
                 imageUrl={rotatedPreviewUrl}
@@ -432,7 +454,7 @@ export function ProcessPageEditor() {
                 onCommit={(nextQuad) => commitConfig({ ...config, cropQuad: nextQuad })}
               />
             ) : (
-              <div className="relative flex items-center justify-center rounded-[8px] bg-[#16382c] p-3 sm:p-5 min-h-[300px] border border-[#c49a48]/35">
+              <div className="relative flex items-center justify-center rounded-[8px] bg-[#2a1a10] p-3 sm:p-5 min-h-[300px] border border-[#c49a48]/35">
                 {displayedImageUrl && (
                   <img
                     src={displayedImageUrl}
@@ -441,7 +463,7 @@ export function ProcessPageEditor() {
                   />
                 )}
                 {compareOriginal && (
-                  <span className="absolute left-4 top-4 rounded-full bg-[#2b231d]/85 px-3 py-1 font-mono-meta text-xs text-[#fffdf9] shadow-sm">
+                  <span className="absolute left-4 top-4 rounded-full bg-[#2b231d]/85 px-3 py-1 font-semibold text-[13px] text-[#fffdf9] shadow-sm">
                     Original
                   </span>
                 )}
@@ -467,7 +489,7 @@ export function ProcessPageEditor() {
         </div>
 
         {/* Right Controls Panel */}
-        <aside className="paper-card rounded-[14px] p-5 space-y-6">
+        <aside className="paper-card p-5 space-y-6">
           {mode === 'crop' ? (
             <>
               <div className="space-y-2.5">
@@ -486,6 +508,32 @@ export function ProcessPageEditor() {
                 >
                   Use full frame
                 </Button>
+              </div>
+
+              <div className="space-y-2.5 border-t border-[var(--color-linen)] pt-5">
+                <h2 className="text-base font-medium text-[var(--color-ink)]">Frame shape</h2>
+                <p className="text-[11px] text-[var(--color-ink-muted)]">
+                  Pick Portrait for tall pages or Landscape for horizontal letters.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ['free', 'Full / Free'],
+                      ['portrait', 'Portrait (3:4)'],
+                      ['landscape', 'Landscape (4:3)'],
+                      ['square', 'Square (1:1)'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <Button
+                      key={id}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleAspectPreset(id)}
+                    >
+                      <span>{label}</span>
+                    </Button>
+                  ))}
+                </div>
               </div>
 
               <div className="space-y-2.5 border-t border-[var(--color-linen)] pt-5">
@@ -654,7 +702,7 @@ function SliderField({ id, label, hint, value, min, max, onChange }: SliderField
         <label htmlFor={id} className="font-medium text-[var(--color-ink)]">
           {label}
         </label>
-        <span className="font-mono-meta text-xs text-[var(--color-ink-muted)]">{value}</span>
+        <span className="font-semibold text-[13px] text-[var(--color-ink-muted)]">{value}</span>
       </div>
       <input
         id={id}

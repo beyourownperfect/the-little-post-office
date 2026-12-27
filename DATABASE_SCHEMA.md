@@ -120,12 +120,14 @@ erDiagram
 
 ### `envelopes`
 - 1-to-1 with `letters` (`letter_id` unique).
-- `envelope_theme`, `stamp_theme`, `seal_theme` constrained by `CHECK` lists or validated strings matching the catalog in `src/domain/envelope.ts`.
+- `stamp_theme` is one of the five stamps in `src/domain/envelope.ts`; anything older is shown as the first of them. `envelope_theme`, `seal_theme`, `atmosphere`, `keepsake` and `keepsake_note` belong to the design before the letter desk. The app no longer reads or writes them, and they keep their defaults.
+- `desk` (`jsonb`, nullable, at most 4 KB): how the letter was packed by hand: paper, keepsakes and their places, where the stamp was put, puzzle level. Validated by `DeskLayoutSchema`. `NULL` means the letter was packed before the letter desk, and opens as a plain layout. Sent to a recipient only once the letter is ready to open.
 
 ### `delivery_links`
 - Stores **only** `secure_token_hash` (lowercase SHA-256 hex digest of the raw 256-bit base64url token) for lookup, **plus** an optional `encrypted_token` + `encrypted_token_iv` encrypted with AES-256-GCM using a server-side Edge Function secret (`DELIVERY_LINK_ENCRYPTION_KEY`) so the sender can re-copy the exact same share URL later. **Never** stores plaintext tokens in the DB.
 - Partial unique index: at most one active link per letter (optional convenience: `CREATE UNIQUE INDEX ... ON delivery_links (letter_id) WHERE revoked_at IS NULL;` — issuing a new link atomically revokes the previous active link inside an RPC/Edge Function).
 - `expires_at` defaults to `NULL` (keepsake link — works forever until the sender explicitly revokes or deletes the letter).
+- `lock_type` is `none`, `letter_box` or `music_box` for new letters. The two puzzles hold no secret, so `resolve-delivery` returns the letter with them. `dial_code`, `word_cipher` and `seal_jigsaw` are retired. A link with one of the first two gets `{ "state": "locked" }` and nothing from inside the letter; its sender has to pack the letter again. `seal_jigsaw` opens without a puzzle. The lock columns that hold hints, secrets and attempts stay in the table, unused by new links.
 
 ### `letter_events`
 - Minimal, non-intrusive audit trail (`created`, `sent`, `link_issued`, `opened`, `read`, `revoked`).
@@ -155,6 +157,8 @@ Object path must start with `{auth.uid()}/`:
 | `delivery_links` | None | `SELECT`, `INSERT`, `UPDATE` (revoke) where parent `letter.sender_id = auth.uid()` | Bypass |
 | `letter_events` | None | `SELECT` where parent `letter.sender_id = auth.uid()`; `INSERT` only allowed sender events (`created`, `sent`, `link_issued`, `revoked`) | Bypass |
 
+**Sealed letters (2026-12-27):** while a letter is `sent`, `opened` or `read`, its sender cannot update the letter row, or insert, update or delete its pages, envelope or stored images. Revoking the link lifts this. The sender can always delete the whole letter. Page image paths must start with `<sender id>/<letter id>/`.
+
 ## 5. Edge Function Contracts (Unauthenticated Recipient API)
 
 ### `POST /functions/v1/resolve-delivery`
@@ -170,9 +174,7 @@ Object path must start with `{auth.uid()}/`:
   ```json
   {
     "envelope": {
-      "envelopeTheme": "traditional_cream",
-      "stampTheme": "countryside_robin",
-      "sealTheme": "terracotta_wax",
+      "stampTheme": "peacock_mitrata",
       "senderDisplayName": "Sandeep",
       "recipientDisplayName": "Ananya",
       "displayDate": "2026-12-24",

@@ -13,17 +13,18 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SealedNotice } from '../../components/SealedNotice';
 import { StatusBadge } from '../../components/StatusBadge';
-import { formatLetterTitle, type LetterSummary } from '../../domain/letter';
+import { formatLetterTitle, isLetterSealed, type LetterSummary } from '../../domain/letter';
 import {
   MAX_PAGES_PER_LETTER,
+  MAX_PHOTOS_PER_LETTER,
   movePageByDelta,
-  validateImageFileBytes,
-  validateImageFileMetadata,
   type LetterPageRecord,
 } from '../../domain/page';
-import { PAPER_PRESETS, createDefaultProcessingConfig } from '../../domain/processing';
-import { processOriginalBlob } from '../../services/imagePipeline';
+import { PAPER_PRESETS } from '../../domain/processing';
+import { playPaperSelect } from '../../domain/foley';
+import { prepareImage } from '../../services/ingestImage';
 import { getLetterRepository } from '../../services/letterRepository';
 
 export function LetterPagesPage() {
@@ -44,6 +45,7 @@ export function LetterPagesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const loadLetter = useCallback(async () => {
     if (!id) return;
@@ -70,7 +72,10 @@ export function LetterPagesPage() {
     void loadLetter();
   }, [loadLetter]);
 
-  async function ingestFiles(fileList: FileList | File[]) {
+  const letterPages = pages.filter((p) => (p.kind ?? 'letter_page') === 'letter_page');
+  const enclosedPhotos = pages.filter((p) => p.kind === 'photo');
+
+  async function ingestFiles(fileList: FileList | File[], kind: 'letter_page' | 'photo' = 'letter_page') {
     if (!id) return;
     const files = Array.from(fileList);
     if (files.length === 0) return;
@@ -79,52 +84,34 @@ export function LetterPagesPage() {
     setError(null);
     const repo = getLetterRepository();
     const errors: string[] = [];
-    let currentCount = pages.length;
+    let currentCount = kind === 'photo' ? enclosedPhotos.length : letterPages.length;
+    const maxAllowed = kind === 'photo' ? MAX_PHOTOS_PER_LETTER : MAX_PAGES_PER_LETTER;
 
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i]!;
-        setUploadStatus(`Preparing page ${i + 1} of ${files.length}…`);
-
-        const metaCheck = validateImageFileMetadata(file, currentCount);
-        if (!metaCheck.ok) {
-          errors.push(metaCheck.message ?? `Could not add "${file.name}".`);
-          continue;
+        if (currentCount >= maxAllowed) {
+          errors.push(
+            kind === 'photo'
+              ? `You can tuck up to ${MAX_PHOTOS_PER_LETTER} photographs inside a letter.`
+              : `A letter can contain up to ${MAX_PAGES_PER_LETTER} handwritten pages.`,
+          );
+          break;
         }
-
-        const byteCheck = await validateImageFileBytes(file);
-        if (!byteCheck.ok || !byteCheck.mimeType) {
-          errors.push(byteCheck.message ?? `"${file.name}" is not a valid image.`);
-          continue;
-        }
+        setUploadStatus(
+          kind === 'photo'
+            ? `Adding photograph ${i + 1} of ${files.length}…`
+            : `Preparing page ${i + 1} of ${files.length}…`,
+        );
 
         try {
-          const config = createDefaultProcessingConfig();
-          const rendered = await processOriginalBlob(file, config);
-          const createdPage = await repo.addPage({
-            letterId: id,
-            originalBlob: file,
-            processedBlob: rendered.blob,
-            mimeType: byteCheck.mimeType,
-            processingConfig: config,
-            imageMetadata: {
-              originalWidth: rendered.originalWidth,
-              originalHeight: rendered.originalHeight,
-              processedWidth: rendered.width,
-              processedHeight: rendered.height,
-              mimeType: byteCheck.mimeType,
-              originalBytes: file.size,
-              processedBytes: rendered.blob.size,
-            },
-          });
+          const prepared = await prepareImage(file, kind);
+          const createdPage = await repo.addPage({ letterId: id, kind, ...prepared });
           setPages((prev) => [...prev, createdPage]);
           currentCount += 1;
+          playPaperSelect();
         } catch (err) {
-          errors.push(
-            err instanceof Error
-              ? `Could not process "${file.name}": ${err.message}`
-              : `Could not process "${file.name}".`,
-          );
+          errors.push(err instanceof Error ? err.message : `Could not add "${file.name}".`);
         }
       }
 
@@ -136,7 +123,18 @@ export function LetterPagesPage() {
       setUploadStatus(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       if (cameraInputRef.current) cameraInputRef.current.value = '';
+      if (photoInputRef.current) photoInputRef.current.value = '';
     }
+  }
+
+  async function handleSavePhotoMeta(pageId: string, caption: string, photoDate: string) {
+    if (!id) return;
+    setPages((prev) =>
+      prev.map((p) =>
+        p.id === pageId ? { ...p, caption: caption || null, photoDate: photoDate || null } : p,
+      ),
+    );
+    await getLetterRepository().updatePageCaption(id, pageId, caption || null, photoDate || null);
   }
 
   async function handleReplaceFile(e: ChangeEvent<HTMLInputElement>) {
@@ -150,34 +148,11 @@ export function LetterPagesPage() {
     setUploadStatus('Replacing page…');
     setError(null);
     try {
-      const metaCheck = validateImageFileMetadata(file, 0);
-      if (!metaCheck.ok) {
-        setError(metaCheck.message ?? 'Invalid image.');
-        return;
-      }
-      const byteCheck = await validateImageFileBytes(file);
-      if (!byteCheck.ok || !byteCheck.mimeType) {
-        setError(byteCheck.message ?? 'Could not verify image format.');
-        return;
-      }
-      const config = createDefaultProcessingConfig();
-      const rendered = await processOriginalBlob(file, config);
+      const prepared = await prepareImage(file, 'letter_page');
       const updated = await getLetterRepository().replacePage({
         letterId: id,
         pageId: targetPageId,
-        originalBlob: file,
-        processedBlob: rendered.blob,
-        mimeType: byteCheck.mimeType,
-        processingConfig: config,
-        imageMetadata: {
-          originalWidth: rendered.originalWidth,
-          originalHeight: rendered.originalHeight,
-          processedWidth: rendered.width,
-          processedHeight: rendered.height,
-          mimeType: byteCheck.mimeType,
-          originalBytes: file.size,
-          processedBytes: rendered.blob.size,
-        },
+        ...prepared,
       });
       setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     } catch (err) {
@@ -190,7 +165,8 @@ export function LetterPagesPage() {
 
   async function handleMove(index: number, delta: -1 | 1) {
     if (!id) return;
-    const reordered = movePageByDelta(pages, index, delta).map((p, idx) => ({
+    // Photographs share the same numbering, so move within the pages and keep photographs after them
+    const reordered = [...movePageByDelta(letterPages, index, delta), ...enclosedPhotos].map((p, idx) => ({
       ...p,
       pageOrder: idx,
     }));
@@ -242,7 +218,7 @@ export function LetterPagesPage() {
 
   if (!letter) {
     return (
-      <div className="paper-surface mx-auto max-w-md rounded-[14px] p-8 text-center">
+      <div className="paper-surface mx-auto max-w-md p-8 text-center">
         <p className="text-[var(--color-ink)]">{error ?? 'Letter not found.'}</p>
         <div className="mt-4">
           <Link to="/letters" className="text-sm font-medium text-[var(--color-terracotta)] underline">
@@ -252,6 +228,8 @@ export function LetterPagesPage() {
       </div>
     );
   }
+
+  if (isLetterSealed(letter.status)) return <SealedNotice letterId={letter.id} />;
 
   return (
     <div className="space-y-6">
@@ -275,8 +253,9 @@ export function LetterPagesPage() {
             Upload your handwritten pages in order. Originals stay completely untouched.
           </p>
         </div>
-        <p className="font-mono-meta text-xs text-[#e5c378]">
-          {pages.length} / {MAX_PAGES_PER_LETTER} pages
+        <p className="font-semibold text-[13px] text-[#e5c378]">
+          {letterPages.length} / {MAX_PAGES_PER_LETTER} pages
+          {enclosedPhotos.length > 0 ? ` · ${enclosedPhotos.length} ${enclosedPhotos.length === 1 ? 'photo' : 'photos'}` : ''}
         </p>
       </div>
 
@@ -288,10 +267,8 @@ export function LetterPagesPage() {
         }}
         onDragLeave={() => setIsDraggingOver(false)}
         onDrop={handleDrop}
-        className={`rounded-[14px] border-2 border-dashed p-6 sm:p-8 text-center transition-colors shadow-md ${
-          isDraggingOver
-            ? 'border-[#8e1b22] bg-[#f5e9d0] text-[#1c1b18]'
-            : 'border-[#c49a48]/70 bg-[#fbf4e4] text-[#1c1b18]'
+        className={`paper-surface p-6 sm:p-8 text-center text-[#1c1b18] ${
+          isDraggingOver ? 'outline outline-2 outline-offset-4 outline-[#c89a3f]' : ''
         }`}
       >
         <Upload className="mx-auto h-7 w-7 text-[var(--color-sepia)]" aria-hidden="true" />
@@ -305,7 +282,7 @@ export function LetterPagesPage() {
         <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
           <Button
             variant="primary"
-            disabled={uploading || pages.length >= MAX_PAGES_PER_LETTER}
+            disabled={uploading || letterPages.length >= MAX_PAGES_PER_LETTER}
             onClick={() => cameraInputRef.current?.click()}
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
@@ -313,7 +290,7 @@ export function LetterPagesPage() {
           </Button>
           <Button
             variant="secondary"
-            disabled={uploading || pages.length >= MAX_PAGES_PER_LETTER}
+            disabled={uploading || letterPages.length >= MAX_PAGES_PER_LETTER}
             onClick={() => fileInputRef.current?.click()}
           >
             <ImagePlus className="h-4 w-4" aria-hidden="true" />
@@ -359,10 +336,10 @@ export function LetterPagesPage() {
       )}
 
       {/* Pages Grid */}
-      {pages.length > 0 && (
+      {letterPages.length > 0 && (
         <section aria-label="Uploaded pages" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {pages.map((page, index) => (
-            <article key={page.id} className="paper-card flex flex-col overflow-hidden rounded-[12px]">
+          {letterPages.map((page, index) => (
+            <article key={page.id} className="paper-card flex flex-col overflow-hidden">
               <button
                 type="button"
                 onClick={() => navigate(`/letters/${letter.id}/pages/${page.id}/edit`)}
@@ -374,7 +351,7 @@ export function LetterPagesPage() {
                   alt={`Handwritten page ${index + 1}`}
                   className="h-full w-full object-contain p-2 transition-transform duration-200 group-hover:scale-[1.015]"
                 />
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-[#2b231d]/85 px-2.5 py-0.5 font-mono-meta text-xs text-[#fffdf9] shadow-sm">
+                <span className="absolute left-2.5 top-2.5 rounded-full bg-[#2b231d]/85 px-2.5 py-0.5 font-semibold text-[13px] text-[#fffdf9] shadow-sm">
                   Page {index + 1}
                 </span>
               </button>
@@ -382,7 +359,7 @@ export function LetterPagesPage() {
               <div className="flex flex-col gap-3 p-3.5 border-t border-[var(--color-linen)]">
                 <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)]">
                   <span>{PAPER_PRESETS[page.processingConfig.preset].label}</span>
-                  <span className="font-mono-meta">
+                  <span className="font-semibold">
                     {page.imageMetadata.processedWidth}×{page.imageMetadata.processedHeight}
                   </span>
                 </div>
@@ -412,7 +389,7 @@ export function LetterPagesPage() {
                       variant="ghost"
                       size="sm"
                       aria-label={`Move Page ${index + 1} later`}
-                      disabled={index === pages.length - 1}
+                      disabled={index === letterPages.length - 1}
                       onClick={() => void handleMove(index, 1)}
                     >
                       <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -447,21 +424,105 @@ export function LetterPagesPage() {
         </section>
       )}
 
-      {pages.length > 0 && (
-        <div className="paper-surface rounded-[12px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Enclosed Old Photographs ("Tucked Prints") */}
+      <section className="walnut-tray p-4 sm:p-5 space-y-4">
+        <div className="baize-mat p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-medium text-[#fbf3e2]">
+                Tucked photographs <span className="text-sm font-normal text-[#cfcfc1]">(optional)</span>
+              </h2>
+              <p className="text-xs text-[#cfcfc1]">
+                Old photos are tucked inside as separate matte prints you can flip over — no aging filter applied.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={uploading || enclosedPhotos.length >= MAX_PHOTOS_PER_LETTER}
+              onClick={() => photoInputRef.current?.click()}
+            >
+              <ImagePlus className="h-4 w-4 text-[#961e26]" aria-hidden="true" />
+              <span>Add old photo ({enclosedPhotos.length}/{MAX_PHOTOS_PER_LETTER})</span>
+            </Button>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              onChange={(e) => e.target.files && void ingestFiles(e.target.files, 'photo')}
+            />
+          </div>
+
+          {enclosedPhotos.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {enclosedPhotos.map((photo, idx) => (
+                <article
+                  key={photo.id}
+                  className="bg-[#fdfbf7] border border-[#d4c8b4] rounded-[4px] p-2.5 shadow-md space-y-2.5"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#231d18]">
+                    <img
+                      src={photo.processedUrl}
+                      alt={photo.caption || `Enclosed photograph ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    maxLength={32}
+                    aria-label={`Date or place for photograph ${idx + 1}`}
+                    defaultValue={photo.photoDate ?? ''}
+                    onBlur={(e) =>
+                      void handleSavePhotoMeta(photo.id, photo.caption ?? '', e.target.value)
+                    }
+                    placeholder="Date / year (e.g., Oct 2019)"
+                    className="w-full min-h-[34px] rounded-[6px] border border-[#d4b986] bg-white px-2.5 font-semibold text-[13px] text-[#1c1b18]"
+                  />
+                  <input
+                    type="text"
+                    maxLength={140}
+                    aria-label={`Back caption for photograph ${idx + 1}`}
+                    defaultValue={photo.caption ?? ''}
+                    onBlur={(e) =>
+                      void handleSavePhotoMeta(photo.id, e.target.value, photo.photoDate ?? '')
+                    }
+                    placeholder="Note on back of print (optional)"
+                    className="w-full min-h-[34px] rounded-[6px] border border-[#d4b986] bg-white px-2.5 text-xs text-[#1c1b18]"
+                  />
+                  <div className="flex justify-end">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove photograph ${idx + 1}`}
+                      onClick={() => setPendingDelete({ pageId: photo.id, displayIndex: idx })}
+                    >
+                      <Trash2 className="h-4 w-4 hover:text-[var(--color-danger)]" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {letterPages.length > 0 && (
+        <div className="paper-surface p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-[#1c1b18]">
               Happy with your pages?
             </p>
             <p className="text-xs text-[#5c4e3c]">
-              Choose an envelope, postage stamp, and wax seal — then create your private share link.
+              Tuck in keepsakes, fold it, seal it with wax and choose a stamp. Then you get your private link.
             </p>
           </div>
           <Link
             to={`/letters/${letter.id}/envelope`}
-            className="inline-flex min-h-[46px] items-center justify-center rounded-[8px] border border-[#c49a48]/55 bg-[#8e1b22] px-5 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#6f1218] transition-colors"
+            className="inline-flex min-h-[46px] items-center justify-center rounded-full border border-[#c49a48]/55 bg-[#8e1b22] px-5 text-sm font-medium text-[#fff7eb] shadow-sm hover:bg-[#6f1218] transition-colors"
           >
-            Package in envelope →
+            Pack it on the desk →
           </Link>
         </div>
       )}

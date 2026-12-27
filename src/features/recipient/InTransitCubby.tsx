@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
-import { KeepsakeEmblem } from '../../components/KeepsakeEmblem';
 import type { PublicEnvelopeData } from '../../services/deliveryService';
 
 interface InTransitCubbyProps {
@@ -48,15 +47,15 @@ export function InTransitCubby({ unlocksAt, envelope, onUnlocked }: InTransitCub
 
   return (
     <div className="mx-auto max-w-md py-10">
-      <div className="walnut-tray rounded-[16px] p-5">
-        <div className="baize-mat rounded-[10px] p-6 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#c89a3f]/65 bg-[#0e261d]">
+      <div className="walnut-tray p-5">
+        <div className="baize-mat p-6 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#c89a3f]/65 bg-[#1c0f07]">
             <Clock className="h-6 w-6 text-[#f0b95a]" aria-hidden="true" />
           </div>
 
           <div className="space-y-1">
-            <p className="font-mono-meta text-xs uppercase tracking-[0.18em] text-[#e5c378]">
-              In Transit · Evening Post
+            <p className="font-semibold text-[13px] text-[#e5c378]">
+              On its way
             </p>
             <h1 className="text-2xl font-medium text-[#fbf3e2]">
               {envelope.recipientDisplayName
@@ -68,16 +67,11 @@ export function InTransitCubby({ unlocksAt, envelope, onUnlocked }: InTransitCub
             )}
           </div>
 
-          <div className="paper-surface rounded-[10px] p-4 space-y-2">
-            <p className="font-mono-meta text-2xl font-bold text-[#961e26]">
+          <div className="paper-surface p-4 space-y-2">
+            <p className="font-semibold text-2xl font-bold text-[#961e26]">
               {formatCountdown(remainingMs)}
             </p>
             <p className="text-xs text-[#5c4e3c]">Scheduled arrival: {arrivalText}</p>
-            {envelope.keepsake !== 'none' && (
-              <div className="flex justify-center pt-1">
-                <KeepsakeEmblem id={envelope.keepsake} size={36} />
-              </div>
-            )}
           </div>
 
           <p className="text-xs text-[#cfcfc1]">

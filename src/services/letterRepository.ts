@@ -7,11 +7,13 @@ import type {
   LetterStatus,
   LetterSummary,
 } from '../domain/letter';
+import { SEALED_LETTER_MESSAGE, isLetterSealed } from '../domain/letter';
 import {
   extensionForMime,
   type AllowedImageMimeType,
   type ImageMetadata,
   type LetterPageRecord,
+  type PageKind,
 } from '../domain/page';
 import {
   ProcessingConfigSchema,
@@ -27,6 +29,9 @@ export interface AddPageInput {
   mimeType: AllowedImageMimeType;
   processingConfig?: ProcessingConfig;
   imageMetadata: ImageMetadata;
+  kind?: PageKind;
+  caption?: string | null;
+  photoDate?: string | null;
 }
 
 export interface UpdatePageProcessingInput {
@@ -55,6 +60,13 @@ export interface LetterDetail {
   events: LetterEvent[];
 }
 
+export interface LetterTimestamps {
+  sentAt?: string | null;
+  openedAt?: string | null;
+  revokedAt?: string | null;
+  scheduledDeliveryAt?: string | null;
+}
+
 export interface LetterRepository {
   listLetters(senderId: string): Promise<LetterSummary[]>;
   getLetter(letterId: string): Promise<LetterDetail | null>;
@@ -63,12 +75,18 @@ export interface LetterRepository {
   updateLetterStatus(
     letterId: string,
     status: LetterStatus,
-    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+    timestamps?: LetterTimestamps,
   ): Promise<void>;
   saveLocalRecipientEcho(letterId: string, message: string, sentAt: string): Promise<void>;
   recordLocalEvent(letterId: string, eventType: LetterEventType): Promise<void>;
   deleteLetter(letterId: string): Promise<void>;
   addPage(input: AddPageInput): Promise<LetterPageRecord>;
+  updatePageCaption(
+    letterId: string,
+    pageId: string,
+    caption: string | null,
+    photoDate: string | null,
+  ): Promise<void>;
   getPageOriginalBlob(letterId: string, pageId: string): Promise<Blob>;
   updatePageProcessing(input: UpdatePageProcessingInput): Promise<LetterPageRecord>;
   replacePage(input: ReplacePageInput): Promise<LetterPageRecord>;
@@ -102,6 +120,9 @@ interface LocalPageRow {
   id: string;
   letterId: string;
   pageOrder: number;
+  kind?: PageKind;
+  caption?: string | null;
+  photoDate?: string | null;
   originalKey: string;
   processedKey: string;
   processingConfig: ProcessingConfig;
@@ -140,6 +161,11 @@ function releaseBlobUrl(key: string): void {
 }
 
 class LocalLetterRepository implements LetterRepository {
+  private async assertEditable(letterId: string): Promise<void> {
+    const row = await get<LocalLetterRow>(letterId, letterStore);
+    if (row && isLetterSealed(row.status)) throw new Error(SEALED_LETTER_MESSAGE);
+  }
+
   async listLetters(senderId: string): Promise<LetterSummary[]> {
     const allKeys = await keys<string>(letterStore);
     const rows: LocalLetterRow[] = [];
@@ -207,6 +233,9 @@ class LocalLetterRepository implements LetterRepository {
         id: p.id,
         letterId: p.letterId,
         pageOrder: p.pageOrder,
+        kind: p.kind ?? 'letter_page',
+        caption: p.caption ?? null,
+        photoDate: p.photoDate ?? null,
         originalUrl,
         processedUrl,
         originalPath: p.originalKey,
@@ -275,6 +304,7 @@ class LocalLetterRepository implements LetterRepository {
     letterId: string,
     metadata: Partial<LetterMetadata>,
   ): Promise<LetterSummary> {
+    await this.assertEditable(letterId);
     const row = await get<LocalLetterRow>(letterId, letterStore);
     if (!row) throw new Error('Letter not found.');
     const updated: LocalLetterRow = {
@@ -296,7 +326,7 @@ class LocalLetterRepository implements LetterRepository {
   async updateLetterStatus(
     letterId: string,
     status: LetterStatus,
-    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+    timestamps?: LetterTimestamps,
   ): Promise<void> {
     const row = await get<LocalLetterRow>(letterId, letterStore);
     if (!row) return;
@@ -306,6 +336,10 @@ class LocalLetterRepository implements LetterRepository {
       sentAt: timestamps?.sentAt !== undefined ? timestamps.sentAt : row.sentAt,
       openedAt: timestamps?.openedAt !== undefined ? timestamps.openedAt : row.openedAt,
       revokedAt: timestamps?.revokedAt !== undefined ? timestamps.revokedAt : row.revokedAt,
+      scheduledDeliveryAt:
+        timestamps?.scheduledDeliveryAt !== undefined
+          ? timestamps.scheduledDeliveryAt
+          : row.scheduledDeliveryAt,
       updatedAt: new Date().toISOString(),
     };
     await set(letterId, updated, letterStore);
@@ -344,6 +378,7 @@ class LocalLetterRepository implements LetterRepository {
   }
 
   async addPage(input: AddPageInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const detail = await this.getLetter(input.letterId);
     if (!detail) throw new Error('Letter not found.');
 
@@ -360,6 +395,9 @@ class LocalLetterRepository implements LetterRepository {
       id: pageId,
       letterId: input.letterId,
       pageOrder: detail.pages.length,
+      kind: input.kind ?? 'letter_page',
+      caption: input.caption ?? null,
+      photoDate: input.photoDate ?? null,
       originalKey,
       processedKey,
       processingConfig: config,
@@ -374,6 +412,9 @@ class LocalLetterRepository implements LetterRepository {
       id: pageId,
       letterId: input.letterId,
       pageOrder: row.pageOrder,
+      kind: row.kind,
+      caption: row.caption,
+      photoDate: row.photoDate,
       originalUrl: getOrCreateBlobUrl(originalKey, input.originalBlob, now),
       processedUrl: getOrCreateBlobUrl(processedKey, input.processedBlob, now),
       originalPath: originalKey,
@@ -385,6 +426,29 @@ class LocalLetterRepository implements LetterRepository {
     };
   }
 
+  async updatePageCaption(
+    letterId: string,
+    pageId: string,
+    caption: string | null,
+    photoDate: string | null,
+  ): Promise<void> {
+    await this.assertEditable(letterId);
+    const p = await get<LocalPageRow>(pageId, pageStore);
+    if (!p || p.letterId !== letterId) return;
+    const now = new Date().toISOString();
+    await set(
+      pageId,
+      {
+        ...p,
+        caption: caption?.trim().slice(0, 140) || null,
+        photoDate: photoDate?.trim().slice(0, 32) || null,
+        updatedAt: now,
+      },
+      pageStore,
+    );
+    await this.touchLetter(letterId, now);
+  }
+
   async getPageOriginalBlob(letterId: string, pageId: string): Promise<Blob> {
     const p = await get<LocalPageRow>(pageId, pageStore);
     if (!p || p.letterId !== letterId) throw new Error('Page not found.');
@@ -394,6 +458,7 @@ class LocalLetterRepository implements LetterRepository {
   }
 
   async updatePageProcessing(input: UpdatePageProcessingInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const p = await get<LocalPageRow>(input.pageId, pageStore);
     if (!p || p.letterId !== input.letterId) throw new Error('Page not found.');
 
@@ -431,6 +496,7 @@ class LocalLetterRepository implements LetterRepository {
   }
 
   async replacePage(input: ReplacePageInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const p = await get<LocalPageRow>(input.pageId, pageStore);
     if (!p || p.letterId !== input.letterId) throw new Error('Page not found.');
 
@@ -471,6 +537,7 @@ class LocalLetterRepository implements LetterRepository {
   }
 
   async deletePage(letterId: string, pageId: string): Promise<void> {
+    await this.assertEditable(letterId);
     const p = await get<LocalPageRow>(pageId, pageStore);
     if (!p || p.letterId !== letterId) return;
     releaseBlobUrl(p.originalKey);
@@ -490,6 +557,7 @@ class LocalLetterRepository implements LetterRepository {
   }
 
   async reorderPages(letterId: string, orderedPageIds: string[]): Promise<void> {
+    await this.assertEditable(letterId);
     const now = new Date().toISOString();
     for (let i = 0; i < orderedPageIds.length; i++) {
       const pageId = orderedPageIds[i]!;
@@ -532,10 +600,21 @@ class SupabaseLetterRepository implements LetterRepository {
     return c;
   }
 
+  /** Friendly early check. The database policies are what actually enforce this. */
+  private async assertEditable(letterId: string): Promise<void> {
+    const { data, error } = await this.client
+      .from('letters')
+      .select('status')
+      .eq('id', letterId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (data && isLetterSealed(data.status as LetterStatus)) throw new Error(SEALED_LETTER_MESSAGE);
+  }
+
   async listLetters(senderId: string): Promise<LetterSummary[]> {
     const { data, error } = await this.client
       .from('letters')
-      .select('*, letter_pages(id, processed_image_path, page_order), envelopes(event_tag, keepsake, seal_theme)')
+      .select('*, letter_pages(id, processed_image_path, page_order), envelopes(event_tag)')
       .eq('sender_id', senderId)
       .order('updated_at', { ascending: false });
 
@@ -554,8 +633,8 @@ class SupabaseLetterRepository implements LetterRepository {
         coverThumbnailUrl = signed?.signedUrl ?? null;
       }
       const envRaw = row.envelopes as
-        | { event_tag?: string | null; keepsake?: string; seal_theme?: string }
-        | Array<{ event_tag?: string | null; keepsake?: string; seal_theme?: string }>
+        | { event_tag?: string | null }
+        | Array<{ event_tag?: string | null }>
         | null;
       const envObj = Array.isArray(envRaw) ? envRaw[0] : envRaw;
       summaries.push({
@@ -578,8 +657,6 @@ class SupabaseLetterRepository implements LetterRepository {
         recipientEcho: (row.recipient_echo as string | null) ?? null,
         recipientEchoAt: (row.recipient_echo_at as string | null) ?? null,
         eventTag: envObj?.event_tag ?? null,
-        keepsake: (envObj?.keepsake as LetterSummary['keepsake']) ?? undefined,
-        sealTheme: (envObj?.seal_theme as LetterSummary['sealTheme']) ?? undefined,
       });
     }
     return summaries;
@@ -614,6 +691,9 @@ class SupabaseLetterRepository implements LetterRepository {
         id: p.id as string,
         letterId: p.letter_id as string,
         pageOrder: p.page_order as number,
+        kind: (p.kind as PageKind | undefined) ?? 'letter_page',
+        caption: (p.caption as string | null | undefined) ?? null,
+        photoDate: (p.photo_date as string | null | undefined) ?? null,
         originalUrl: origSigned?.signedUrl ?? '',
         processedUrl: procSigned?.signedUrl ?? origSigned?.signedUrl ?? '',
         originalPath: p.original_image_path as string,
@@ -711,6 +791,7 @@ class SupabaseLetterRepository implements LetterRepository {
     letterId: string,
     metadata: Partial<LetterMetadata>,
   ): Promise<LetterSummary> {
+    await this.assertEditable(letterId);
     const patch: Record<string, unknown> = {};
     if (metadata.recipientName !== undefined) patch.recipient_name = metadata.recipientName.trim();
     if (metadata.recipientEmail !== undefined) patch.recipient_email = metadata.recipientEmail?.trim() || null;
@@ -729,12 +810,15 @@ class SupabaseLetterRepository implements LetterRepository {
   async updateLetterStatus(
     letterId: string,
     status: LetterStatus,
-    timestamps?: { sentAt?: string | null; openedAt?: string | null; revokedAt?: string | null },
+    timestamps?: LetterTimestamps,
   ): Promise<void> {
     const patch: Record<string, unknown> = { status };
     if (timestamps?.sentAt !== undefined) patch.sent_at = timestamps.sentAt;
     if (timestamps?.openedAt !== undefined) patch.opened_at = timestamps.openedAt;
     if (timestamps?.revokedAt !== undefined) patch.revoked_at = timestamps.revokedAt;
+    if (timestamps?.scheduledDeliveryAt !== undefined) {
+      patch.scheduled_delivery_at = timestamps.scheduledDeliveryAt;
+    }
     await this.client.from('letters').update(patch).eq('id', letterId);
   }
 
@@ -746,13 +830,23 @@ class SupabaseLetterRepository implements LetterRepository {
   async deleteLetter(letterId: string): Promise<void> {
     const detail = await this.getLetter(letterId);
     if (detail) {
+      // A sealed letter's files are protected, so stop its link first. If a later step fails,
+      // the letter is still listed and can be deleted again: no photograph is left behind.
+      if (isLetterSealed(detail.letter.status)) {
+        const { error: revokeErr } = await this.client.functions.invoke('manage-delivery-link', {
+          body: { action: 'revoke', letterId },
+        });
+        if (revokeErr) throw new Error('Could not stop the shared link, so nothing was deleted.');
+      }
       const origPaths = detail.pages.map((p) => p.originalPath);
       const procPaths = detail.pages.map((p) => p.processedPath);
       if (origPaths.length > 0) {
-        await this.client.storage.from('letter-originals').remove(origPaths);
+        const { error: oErr } = await this.client.storage.from('letter-originals').remove(origPaths);
+        if (oErr) throw new Error(oErr.message);
       }
       if (procPaths.length > 0) {
-        await this.client.storage.from('letter-pages').remove(procPaths);
+        const { error: pErr } = await this.client.storage.from('letter-pages').remove(procPaths);
+        if (pErr) throw new Error(pErr.message);
       }
     }
     const { error } = await this.client.from('letters').delete().eq('id', letterId);
@@ -760,6 +854,7 @@ class SupabaseLetterRepository implements LetterRepository {
   }
 
   async addPage(input: AddPageInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const { data: userData } = await this.client.auth.getUser();
     const uid = userData.user?.id;
     if (!uid) throw new Error('You must be signed in to upload pages.');
@@ -790,6 +885,9 @@ class SupabaseLetterRepository implements LetterRepository {
       .insert({
         id: pageId,
         letter_id: input.letterId,
+        kind: input.kind ?? 'letter_page',
+        caption: input.caption?.trim().slice(0, 140) || null,
+        photo_date: input.photoDate?.trim().slice(0, 32) || null,
         original_image_path: origPath,
         processed_image_path: procPath,
         page_order: detail.pages.length,
@@ -811,6 +909,9 @@ class SupabaseLetterRepository implements LetterRepository {
       id: data.id as string,
       letterId: input.letterId,
       pageOrder: data.page_order as number,
+      kind: (data.kind as PageKind | undefined) ?? 'letter_page',
+      caption: (data.caption as string | null | undefined) ?? null,
+      photoDate: (data.photo_date as string | null | undefined) ?? null,
       originalUrl: origSigned?.signedUrl ?? '',
       processedUrl: procSigned?.signedUrl ?? '',
       originalPath: origPath,
@@ -820,6 +921,24 @@ class SupabaseLetterRepository implements LetterRepository {
       createdAt: data.created_at as string,
       updatedAt: data.updated_at as string,
     };
+  }
+
+  async updatePageCaption(
+    letterId: string,
+    pageId: string,
+    caption: string | null,
+    photoDate: string | null,
+  ): Promise<void> {
+    await this.assertEditable(letterId);
+    const { error } = await this.client
+      .from('letter_pages')
+      .update({
+        caption: caption?.trim().slice(0, 140) || null,
+        photo_date: photoDate?.trim().slice(0, 32) || null,
+      })
+      .eq('id', pageId)
+      .eq('letter_id', letterId);
+    if (error) throw new Error(error.message);
   }
 
   async getPageOriginalBlob(letterId: string, pageId: string): Promise<Blob> {
@@ -839,6 +958,7 @@ class SupabaseLetterRepository implements LetterRepository {
   }
 
   async updatePageProcessing(input: UpdatePageProcessingInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const { data: existing, error } = await this.client
       .from('letter_pages')
       .select('*')
@@ -894,6 +1014,7 @@ class SupabaseLetterRepository implements LetterRepository {
   }
 
   async replacePage(input: ReplacePageInput): Promise<LetterPageRecord> {
+    await this.assertEditable(input.letterId);
     const { data: existing, error } = await this.client
       .from('letter_pages')
       .select('*')
@@ -949,6 +1070,7 @@ class SupabaseLetterRepository implements LetterRepository {
   }
 
   async deletePage(letterId: string, pageId: string): Promise<void> {
+    await this.assertEditable(letterId);
     const { data: existing } = await this.client
       .from('letter_pages')
       .select('original_image_path, processed_image_path')
@@ -977,6 +1099,7 @@ class SupabaseLetterRepository implements LetterRepository {
   }
 
   async reorderPages(letterId: string, orderedPageIds: string[]): Promise<void> {
+    await this.assertEditable(letterId);
     const { error } = await this.client.rpc('reorder_letter_pages', {
       p_letter_id: letterId,
       p_ordered_page_ids: orderedPageIds,
