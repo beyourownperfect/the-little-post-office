@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
     lockType,
     envelope: {
       ...publicEnvelope,
-        psNote: envelope?.ps_note ?? null,
+      psNote: envelope?.ps_note ?? null,
       desk: envelope?.desk ?? null,
       messageNote: letter.message_note ?? null,
     },
