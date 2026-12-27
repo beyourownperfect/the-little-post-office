@@ -21,7 +21,7 @@ describe('HomePage', () => {
         <HomePage />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: /Some things are still worth writing down/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Write to someone you love, by hand/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Write a letter/i })).toBeInTheDocument();
   });
 });

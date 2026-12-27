@@ -224,28 +224,131 @@
   background: none;
   align-content: center;
 }
-.desk-home-title {
+.desk-home-intro {
   position: absolute;
   inset: 72px 20px auto;
   z-index: 4;
   text-align: center;
   pointer-events: none;
-  text-shadow: 0 2px 14px #0009;
+  text-shadow: 0 2px 14px #000c;
   transition: opacity 0.6s;
 }
-.desk-home-title.off {
+.desk-home-intro.opened {
   opacity: 0;
 }
-.desk-home-title h1 {
-  font: 500 clamp(31px, 4.6vw, 52px) / 1.08 var(--font-serif);
+.desk-home-intro h1 {
+  font: 500 clamp(30px, 8vw, 46px) / 1.08 var(--font-serif);
   text-wrap: balance;
 }
-.desk-home-title p {
-  margin: 12px auto 0;
-  max-width: 34ch;
-  font-size: 17px;
+.desk-home-why {
+  margin: 10px auto 0;
+  max-width: 36ch;
+  font-size: 16.5px;
   text-wrap: balance;
 }
+.desk-home .desk-write {
+  min-height: 62px;
+  gap: 10px;
+  border: 1px solid #e2b866;
+  border-radius: 31px;
+  font-size: 21px;
+  box-shadow: 0 8px 26px #0008;
+  pointer-events: auto;
+}
+.desk-home .desk-write:hover {
+  background: #8e1b22;
+}
+.desk-home .desk-bar.bottom .desk-write {
+  flex-basis: 100%;
+  max-width: 420px;
+}
+/* Wide screens: the words stand on the left, the desk and its sample letter on the right */
+@media (min-width: 960px) and (min-height: 540px) {
+  .desk-home {
+    --intro: clamp(420px, 38vw, 620px);
+  }
+  .desk-home :is(.desk-host, .desk-vignette, .desk-bar, .desk-loading, .desk-volume) {
+    left: var(--intro);
+  }
+  .desk-home-intro {
+    inset: 0 auto 0 0;
+    width: var(--intro);
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    padding: 28px clamp(32px, 3.6vw, 64px);
+    overflow-y: auto;
+    text-align: left;
+    text-shadow: none;
+    background: #1c0f07;
+    box-shadow: 12px 0 40px #0007;
+    pointer-events: auto;
+  }
+  .desk-home-intro.opened {
+    opacity: 1;
+  }
+  .desk-home-name {
+    color: #e2b866;
+    font: 500 17px var(--font-serif);
+    margin-bottom: 14px;
+  }
+  .desk-home-intro h1 {
+    font-size: clamp(38px, 3.5vw, 58px);
+  }
+  .desk-home-why {
+    margin: 16px 0 0;
+    max-width: 42ch;
+    text-wrap: pretty;
+    font-size: 18px;
+    color: #e9dcc3;
+  }
+  .desk-home-steps {
+    margin: clamp(18px, 3.5vh, 34px) 0;
+    display: grid;
+    gap: clamp(12px, 2vh, 20px);
+    counter-reset: step;
+    list-style: none;
+    padding: 0;
+  }
+  .desk-home-steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 14px;
+  }
+  .desk-home-steps li::before {
+    content: counter(step);
+    grid-row: span 2;
+    display: grid;
+    place-content: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #e2b866;
+    border-radius: 50%;
+    color: #e2b866;
+    font: 500 17px var(--font-serif);
+  }
+  .desk-home-steps strong {
+    font: 600 18px var(--font-serif);
+  }
+  .desk-home-steps span {
+    color: #d6c6a8;
+    font-size: 15px;
+  }
+  .desk-home .desk-write {
+    flex-shrink: 0;
+    min-height: 74px;
+    border-radius: 37px;
+    font-size: 25px;
+  }
+  .desk-home-note {
+    margin-top: 12px;
+    text-align: center;
+    color: #cbb995;
+    font-size: 14px;
+  }
+}
+
 .desk-links {
   display: flex;
   gap: 6px;
