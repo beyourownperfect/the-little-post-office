@@ -19,6 +19,7 @@ import {
 } from './objects.js';
 import { STAMPS } from './stamps.js';
 import { Sound } from './sound.js';
+import { compileScene } from './compile.js';
 import { createLife } from './life.js';
 
 const PAPERS = [
@@ -800,6 +801,8 @@ export function createDesk(host, opts, on) {
       for (const m of [].concat(o.material || []))
         for (const k of ['map', 'normalMap', 'bumpMap']) if (m[k]) R.initTexture(m[k]);
     });
+    await compileScene(R, scene, cam);
+    if (life.dead) return;
     R.compile(scene, cam);
     R.shadowMap.needsUpdate = true;
     ready = true;

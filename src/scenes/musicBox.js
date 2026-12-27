@@ -1,5 +1,6 @@
 import { T, rnd, canvas, tex, std, up, V, box, P2, HAND, decor } from './objects.js';
 import { Sound } from './sound.js';
+import { compileScene } from './compile.js';
 import { createLife } from './life.js';
 
 const PI = Math.PI,
@@ -527,6 +528,8 @@ export function createMusicBox(host, opts, on) {
     }
     size();
     begin(opts.level ?? 0);
+    await compileScene(R, scene, cam);
+    if (life.dead) return;
     R.compile(scene, cam);
     R.shadowMap.needsUpdate = true;
     ready = true;

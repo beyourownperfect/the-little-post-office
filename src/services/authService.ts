@@ -26,18 +26,21 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return null;
+  // Read from the saved sign-in, without a trip to the server before every page.
+  // The database checks the sign-in itself on each request.
+  const { data: saved, error } = await supabase.auth.getSession();
+  const user = saved.session?.user;
+  if (error || !user) return null;
 
   const { data: profile } = await supabase
     .from('profiles')
     .select('display_name')
-    .eq('id', data.user.id)
+    .eq('id', user.id)
     .maybeSingle();
 
   return {
-    id: data.user.id,
-    email: data.user.email ?? '',
+    id: user.id,
+    email: user.email ?? '',
     displayName: (profile?.display_name as string | undefined) ?? '',
     isLocalSession: false,
   };

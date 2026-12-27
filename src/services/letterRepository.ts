@@ -620,8 +620,8 @@ class SupabaseLetterRepository implements LetterRepository {
 
     if (error) throw new Error(error.message);
 
-    const summaries: LetterSummary[] = [];
-    for (const row of data ?? []) {
+    // All the thumbnails are asked for together, so a full drawer is no slower than one letter
+    const summaries = await Promise.all((data ?? []).map(async (row): Promise<LetterSummary> => {
       const pages = ((row.letter_pages as Array<{ processed_image_path: string; page_order: number }>) ?? []).sort(
         (a, b) => a.page_order - b.page_order,
       );
@@ -637,7 +637,7 @@ class SupabaseLetterRepository implements LetterRepository {
         | Array<{ event_tag?: string | null }>
         | null;
       const envObj = Array.isArray(envRaw) ? envRaw[0] : envRaw;
-      summaries.push({
+      return {
         id: row.id as string,
         senderId: row.sender_id as string,
         recipientName: (row.recipient_name as string) ?? '',
@@ -657,8 +657,8 @@ class SupabaseLetterRepository implements LetterRepository {
         recipientEcho: (row.recipient_echo as string | null) ?? null,
         recipientEchoAt: (row.recipient_echo_at as string | null) ?? null,
         eventTag: envObj?.event_tag ?? null,
-      });
-    }
+      };
+    }));
     return summaries;
   }
 
@@ -678,16 +678,13 @@ class SupabaseLetterRepository implements LetterRepository {
       .order('page_order', { ascending: true });
     if (pageErr) throw new Error(pageErr.message);
 
-    const pages: LetterPageRecord[] = [];
-    for (const p of pageRows ?? []) {
-      const { data: origSigned } = await this.client.storage
-        .from('letter-originals')
-        .createSignedUrl(p.original_image_path as string, 1800);
-      const { data: procSigned } = await this.client.storage
-        .from('letter-pages')
-        .createSignedUrl(p.processed_image_path as string, 1800);
+    const pages = await Promise.all((pageRows ?? []).map(async (p): Promise<LetterPageRecord> => {
+      const [{ data: origSigned }, { data: procSigned }] = await Promise.all([
+        this.client.storage.from('letter-originals').createSignedUrl(p.original_image_path as string, 1800),
+        this.client.storage.from('letter-pages').createSignedUrl(p.processed_image_path as string, 1800),
+      ]);
       const parsedConfig = ProcessingConfigSchema.safeParse(p.processing_config);
-      pages.push({
+      return {
         id: p.id as string,
         letterId: p.letter_id as string,
         pageOrder: p.page_order as number,
@@ -702,8 +699,8 @@ class SupabaseLetterRepository implements LetterRepository {
         imageMetadata: p.image_metadata as ImageMetadata,
         createdAt: p.created_at as string,
         updatedAt: p.updated_at as string,
-      });
-    }
+      };
+    }));
 
     const { data: eventRows } = await this.client
       .from('letter_events')

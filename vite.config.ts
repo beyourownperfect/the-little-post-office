@@ -16,10 +16,22 @@ const memoryPostOffice: Plugin = {
       : undefined,
 };
 
+/** Lets src/scenes/compile.js start every shader before waiting for any of them. */
+const linkShadersFirst: Plugin = {
+  name: 'link-shaders-first',
+  transform(code, id) {
+    if (!/three[\\/]build[\\/]three\.module\.js/.test(id)) return undefined;
+    const wait = 'const progUniforms = program.getUniforms();';
+    if (!code.includes(wait)) this.error('three.js has changed: update the link-shaders-first patch.');
+    return code.replace(wait, `if ( _this.linkOnly ) return program;\n\t\t${wait}`);
+  },
+};
+
 export default defineConfig({
   base: basePath,
   plugins: [
     memoryPostOffice,
+    linkShadersFirst,
     react(),
     VitePWA({
       registerType: 'autoUpdate',
